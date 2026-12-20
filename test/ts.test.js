@@ -1,4 +1,6 @@
-const { findError } = require('../lib/matcher')
+import test from "node:test";
+import assert from "node:assert/strict";
+import { findError } from "../lib/matcher.js";
 
 const tsErrors = [
   { input: "TS2322: Type 'number' is not assignable to type 'string'.", expected: "is not assignable to type" },
@@ -15,35 +17,21 @@ const tsErrors = [
   { input: "TS2554: Expected 2 arguments, but got 1.", expected: "arguments, but got" },
   { input: "No overload matches this call.", expected: "No overload matches this call" },
   { input: "Cannot find global type 'NodeJS'.", expected: "Cannot find global type" },
-]
-
-let passed = 0
-let failed = 0
+];
 
 for (const { input, expected, single } of tsErrors) {
-  const result = findError(input, 'en')
-  if (result.count > 0) {
-    const topMatch = result.matches[0]
+  test(`TS error: ${input.slice(0, 60)}`, () => {
+    const result = findError(input, "en");
+    assert.ok(result.count > 0, `expected at least one match for: ${input}`);
+    const topMatch = result.matches[0];
     const nameMatch =
-      topMatch.name.includes(expected) || topMatch.match.includes(expected)
-    const uniqueOk = !single || result.count === 1
-    if (nameMatch && uniqueOk) {
-      passed++
-      console.log(`PASS: ${input.slice(0, 60)}...`)
-    } else {
-      failed++
-      console.log(`FAIL: ${input.slice(0, 60)}...`)
-      console.log(`  Expected ${single ? 'exactly 1 match' : 'top match'} containing: ${expected}`)
-      console.log(`  Got ${result.count} match(es): ${result.matches.map((m) => m.name).join(', ')}`)
+      topMatch.name.includes(expected) || topMatch.match.includes(expected);
+    assert.ok(
+      nameMatch,
+      `expected top match to contain "${expected}", got: ${result.matches.map((m) => m.name).join(", ")}`
+    );
+    if (single) {
+      assert.equal(result.count, 1, `expected exactly one match for: ${input}`);
     }
-  } else {
-    failed++
-    console.log(`FAIL (no match): ${input.slice(0, 60)}...`)
-  }
+  });
 }
-
-console.log(`\n--- TypeScript Error Matching ---`)
-console.log(`Passed: ${passed}/${tsErrors.length}`)
-console.log(`Failed: ${failed}/${tsErrors.length}`)
-
-if (failed > 0) process.exit(1)

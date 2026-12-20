@@ -1,0 +1,137 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { pathToFileURL } from "node:url";
+import {
+  parseStackTrace,
+  parseFrame,
+  sourceSnippet,
+} from "../lib/stack-parser.js";
+
+const multiLineStack = `TypeError: Cannot read properties of undefined (reading 'foo')
+    at readFoo (/home/user/app/src/index.js:12:5)
+    at Module._compile (node:internal/modules/cjs/loader:1256:14)
+    at Object.Module._extensions..js (node:internal/modules/cjs/loader:1311:10)
+    at Module.load (node:internal/modules/cjs/loader:1118:16)
+    at Function.Module._load (node:internal/modules/cjs/loader:988:28)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:134:12)
+    at node:internal/main/run_main_module:28:49`;
+
+test("parses all frames of a multi-line stack", () => {
+  const frames = parseStackTrace(multiLineStack);
+  assert.equal(frames.length, 7);
+  assert.equal(frames[0].function, "readFoo");
+  assert.ok(frames[0].file.endsWith("src/index.js"));
+  assert.equal(frames[0].line, 12);
+  assert.equal(frames[0].column, 5);
+  assert.equal(frames[1].file, "node:internal/modules/cjs/loader");
+  assert.equal(frames[6].function, null);
+});
+
+test("parses frames without function name, async frames, parens and file URLs", () => {
+  const bare = parseStackTrace("    at /home/user/app/src/index.js:40:3");
+  assert.equal(bare.length, 1);
+  assert.equal(bare[0].function, null);
+  assert.equal(bare[0].line, 40);
+
+  const asyncFrames = parseStackTrace(
+    "    at async processBatch (/home/user/app/src/worker.js:9:14)"
+  );
+  assert.equal(asyncFrames.length, 1);
+  assert.equal(asyncFrames[0].function, "processBatch");
+  assert.equal(asyncFrames[0].line, 9);
+
+  const parenFrames = parseStackTrace(
+    "    at Object.<anonymous> (C:\\Users\\Dell\\Work (copy)\\app.js:3:20)"
+  );
+  assert.equal(parenFrames.length, 1);
+  assert.equal(parenFrames[0].function, "Object.<anonymous>");
+  assert.ok(parenFrames[0].file.endsWith("Work (copy)\\app.js"));
+  assert.equal(parenFrames[0].line, 3);
+
+  const urlFrames = parseStackTrace(
+    "Error: boom\n    at file:///home/user/app/dist/main.js:3:7"
+  );
+  assert.equal(urlFrames.length, 1);
+  assert.equal(urlFrames[0].file, "file:///home/user/app/dist/main.js");
+});
+
+test("returns [] for empty input and non-frames", () => {
+  assert.deepEqual(parseStackTrace(""), []);
+  assert.deepEqual(parseStackTrace("TypeError: nothing here"), []);
+  assert.equal(parseFrame("not a frame"), null);
+});
+
+test("source snippets, bounds and safety checks", () => {
+  const tmpDir = fs.mkdtempSync(
+    path.join(process.cwd(), ".errlens-stack-test-")
+  );
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-outside-"));
+
+  try {
+    const tmpFile = path.join(tmpDir, "sample.js");
+    const tmpContent = [
+      "const data = getData();",
+      "const user = data.user;",
+      "const name = user.name;",
+      "console.log(name);",
+      "module.exports = { name };",
+    ].join("\n");
+    fs.writeFileSync(tmpFile, tmpContent, "utf8");
+
+    const outsideFile = path.join(outsideDir, "secret.js");
+    fs.writeFileSync(outsideFile, 'console.log("SECRET")', "utf8");
+
+    const snippet = sourceSnippet(tmpFile, 3, 2);
+    assert.ok(snippet !== null);
+    assert.equal(snippet.start, 1);
+    assert.equal(snippet.end, 5);
+    assert.equal(snippet.lines.length, 5);
+    assert.equal(snippet.lines[2].isErrorLine, true);
+    assert.equal(snippet.lines[2].number, 3);
+
+    const snippetTop = sourceSnippet(tmpFile, 1, 2);
+    assert.equal(snippetTop.start, 1);
+    assert.equal(snippetTop.lines.length, 3);
+
+    const snippetBottom = sourceSnippet(tmpFile, 5, 2);
+    assert.equal(snippetBottom.end, 5);
+    assert.equal(snippetBottom.lines.length, 3);
+
+    assert.equal(sourceSnippet(path.join(tmpDir, "nope.js"), 1, 2), null);
+    assert.equal(
+      sourceSnippet("node:internal/modules/cjs/loader", 1, 2),
+      null
+    );
+    assert.equal(sourceSnippet(tmpFile, 0, 2), null);
+
+    // Security: outside-root rejected
+    assert.equal(sourceSnippet(outsideFile, 1, 2), null);
+    assert.equal(sourceSnippet(pathToFileURL(outsideFile).href, 1, 2), null);
+
+    // Security: non-regular file (directory) rejected
+    assert.equal(sourceSnippet(tmpDir, 1, 2), null);
+
+    // Security: symlink escape rejected
+    const linkPath = path.join(tmpDir, "escape-link");
+    let symlinkOk = false;
+    try {
+      fs.symlinkSync(outsideDir, linkPath, "junction");
+      symlinkOk = true;
+    } catch {
+      symlinkOk = false;
+    }
+    assert.ok(symlinkOk, "symlink created");
+    assert.equal(sourceSnippet(path.join(linkPath, "secret.js"), 1, 2), null);
+
+    // Security: oversized file rejected
+    const bigFile = path.join(tmpDir, "big.js");
+    fs.writeFileSync(bigFile, "x".repeat(512 * 1024), "utf8");
+    assert.equal(sourceSnippet(bigFile, 1, 2), null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
+});

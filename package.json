@@ -2,9 +2,17 @@
   "name": "errlens",
   "version": "1.1.0",
   "description": "Professional CLI tool that explains JavaScript and Node.js errors in plain English with actionable fixes directly in your terminal.",
+  "type": "module",
   "main": "./bin/index.js",
   "bin": {
     "errlens": "bin/index.js"
+  },
+  "exports": {
+    ".": "./bin/index.js",
+    "./injector": "./lib/injector.js",
+    "./auto": "./lib/auto.js",
+    "./lib/*": "./lib/*",
+    "./package.json": "./package.json"
   },
   "author": "BeyteFlow (https://github.com/BeyteFlow)",
   "license": "MIT",
@@ -23,7 +31,7 @@
     "error-handler"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   },
   "files": [
     "bin/",
@@ -33,7 +41,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/**/*.test-lang.js"
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -48,11 +56,10 @@
     "url": "https://github.com/sponsors/BeyteFlow"
   },
   "dependencies": {
-    "boxen": "^5.1.2",
-    "chalk": "^4.1.2",
-    "commander": "^14.0.3",
-    "fuse.js": "^7.0.0",
-    "ora": "^9.3.0"
+    "boxen": "^9.0.0",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
+    "ora": "^10.0.0"
   },
   "directories": {
     "lib": "lib"

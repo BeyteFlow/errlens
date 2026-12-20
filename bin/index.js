@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 
-"use strict";
+import { Command } from "commander";
+import { spawn, execSync } from "node:child_process";
+import path from "node:path";
+import chalk from "chalk";
+import ora from "ora";
+import { findError } from "../lib/matcher.js";
+import { formatError } from "../lib/formatter.js";
+import { parseStackTrace } from "../lib/stack-parser.js";
+import { THEME_NAMES, isValidTheme, resolveTheme } from "../lib/themes.js";
+import pkg from "../package.json" with { type: "json" };
 
-const { Command } = require("commander");
-const { spawn, execSync } = require("child_process");
-const path = require("path");
-const fs = require("fs");
-const { findError } = require("../lib/matcher");
-const { formatError } = require("../lib/formatter");
-const { parseStackTrace } = require("../lib/stack-parser");
-const { THEME_NAMES, isValidTheme, resolveTheme } = require("../lib/themes");
-const { version } = require("../package.json");
-
+const { version } = pkg;
 const program = new Command();
 
 program
@@ -75,9 +75,6 @@ program
   .description("Run a Javascript/TypeScript file and analyze crashes")
   .option("--lang <code>", "output language (e.g. hi, es, fr)", "en")
   .action(async (file, options) => {
-    const { default: ora } = await import("ora");
-    const { default: chalk } = await import("chalk");
-
     const isJson = Boolean(program.opts().json);
     const themeName = program.opts().theme;
     const verbose = Boolean(program.opts().verbose);
@@ -217,7 +214,6 @@ program
   .description("Analyze a specific error string")
   .option("--lang <code>", "output language (e.g. hi, es, fr)", "en")
   .action(async (errorString, options) => {
-    const { default: chalk } = await import("chalk");
     const isJson = Boolean(program.opts().json);
     const themeName = program.opts().theme;
     const verbose = Boolean(program.opts().verbose);
