@@ -52,7 +52,7 @@
 
 - 🚀 **Instant Diagnostics** – No more context-switching to Google or StackOverflow.  
 - 🔄 **Live Monitoring** – Catch errors in real-time using the `errlens run` command.  
-- 🧠 **Fuzzy Logic Engine** – Matches messy stack traces and typos using `Fuse.js`.  
+- 🧠 **Substring Matching Engine** – Matches error phrases case-insensitively, preferring the most specific phrase first.  
 - 🎨 **Beautiful UI** – High-visibility terminal output powered by `boxen` and `chalk`.  
 - 🎭 **Color Themes** – 5 built-in themes (`default`, `minimal`, `high-contrast`, `dracula`, `monokai`).  
 - 🔍 **Verbose Mode** – Extra diagnostic details with `--verbose` for debugging custom patterns.  
@@ -323,6 +323,8 @@ errlens run app.js --lang ja
 > 💡 **Tip:** Combine with `--json` for multilingual CI/CD pipeline output:
 > ```bash
 > errlens analyze "is not a function" --lang fr --json
+> ```
+
 ---
 
 ## 🧠 System Architecture
@@ -332,7 +334,7 @@ ErrLens operates on a three-stage intelligent pipeline to turn confusion into cl
 | Phase          | Component       | Description |
 |---------------|----------------|-------------|
 | Interception  | `auto.js`      | Hooks into the `uncaughtException` event via a preload script. |
-| Matching      | `matcher.js`   | Uses fuzzy search against `database.json` to find the root cause. |
+| Matching      | `matcher.js`   | Searches `database.json` for the error phrases present in the input, most specific first. |
 | Formatting    | `formatter.js` | Wraps the diagnosis in a clean, color-coded terminal interface. |
 
 ---
@@ -341,17 +343,26 @@ ErrLens operates on a three-stage intelligent pipeline to turn confusion into cl
 
 ```
 errlens/
-├── bin/index.js       # CLI Entry point & Command routing
+├── bin/index.js           # CLI Entry point & Command routing
 ├── lib/
-│   ├── matcher.js     # Fuzzy search & Logic engine
-│   ├── formatter.js   # UI & Terminal styling
-│   ├── themes.js      # Color theme definitions & resolver
-│   ├── auto.js        # Automation & Error interception
-│   ├── injector.js    # Runtime injection with theme support
-│   └── database.json  # The "Knowledge Base" (Dictionary)
-├── package.json       # Dependencies & Metadata
-└── README.md          # Documentation
+│   ├── matcher.js         # Substring matching & locale lookup
+│   ├── formatter.js       # UI & Terminal styling
+│   ├── themes.js          # Color theme definitions & resolver
+│   ├── stack-parser.js    # Stack trace parsing & source snippets
+│   ├── auto.js            # Automation & Error interception
+│   ├── injector.js        # Runtime injection with theme support
+│   └── database.json      # The "Knowledge Base" (Dictionary)
+├── locales/               # Translations (en, hi, es, fr, de, zh, ja, pt)
+├── scripts/
+│   └── extractlocals.js   # Regenerates locales/en.json from database.json
+├── test/                  # node:test suites
+├── package.json           # Dependencies & Metadata
+└── README.md              # Documentation
 ```
+
+**Requirements:** Node.js `>=22.12.0`.
+
+> **TypeScript:** `errlens run app.ts` works when a TypeScript runner (`tsx` or `ts-node`) is available; ErrLens does not bundle one.
 
 ---
 
