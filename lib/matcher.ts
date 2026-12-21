@@ -24,6 +24,22 @@ type Locale = Record<string, string>;
 
 const entries = database as ErrorEntry[];
 
+// Collapse whitespace runs so line-wrapped or oddly spaced messages still match.
+function normalizeSpace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Case-insensitive pattern that lets any whitespace run stand in for a space,
+// so we can recover the exact matched text (with its original casing/spacing).
+function phraseRegex(phrase: string): RegExp {
+  const parts = phrase.trim().split(/\s+/).map(escapeRegExp);
+  return new RegExp(parts.join("\\s+"), "i");
+}
+
 // Loading the locale file
 function loadLocale(lang: unknown = "en"): Locale {
   const localesDir = path.resolve(import.meta.dirname, "../locales");
@@ -74,16 +90,16 @@ function findError(input: unknown, lang: unknown = "en"): FindResult {
 
   const text = typeof input === "string" ? input : String(input);
 
-  // 1. Normalize the input (Lowercase and remove extra whitespace)
-  const lowerInput = text.toLowerCase();
+  // 1. Normalize the input (lowercase and collapse extra whitespace)
+  const lowerInput = normalizeSpace(text.toLowerCase());
 
   const locale = loadLocale(lang);
 
   // 2. Filter the database
   const foundMatches = entries.filter((entry) => {
-    const matchPhrase = entry.match.toLowerCase();
+    const matchPhrase = normalizeSpace(entry.match.toLowerCase());
 
-    // STRICT CHECK: The phrase must exist in the error log
+    // STRICT CHECK: The phrase must exist in the error log (whitespace-insensitive)
     return lowerInput.includes(matchPhrase);
   });
 
@@ -102,9 +118,8 @@ function findError(input: unknown, lang: unknown = "en"): FindResult {
       const translated = translateEntry(match, locale);
 
       // Extract the exact case-preserved substring from the input
-      const idx = lowerInput.indexOf(match.match.toLowerCase());
-      const matchedText =
-        idx >= 0 ? text.slice(idx, idx + match.match.length) : match.match;
+      const found = phraseRegex(match.match).exec(text);
+      const matchedText = found ? found[0] : match.match;
 
       uniqueMatches.push({ ...translated, matchedText });
       seenNames.add(match.name);

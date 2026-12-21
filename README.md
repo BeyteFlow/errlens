@@ -327,6 +327,26 @@ errlens run app.js --lang ja
 
 ---
 
+## 📚 Error Coverage
+
+ErrLens ships **108** built-in error explanations in `lib/database.json`. Matching is case-insensitive and whitespace-insensitive (line-wrapped or oddly spaced messages still match), and the longest, most specific phrase wins.
+
+| Category | Example errors |
+|----------|----------------|
+| Runtime / Type errors | `Cannot read properties of undefined` / `null`, `Cannot set properties of undefined` / `null`, `x is not a constructor`, `Cannot destructure property`, `Reduce of empty array with no initial value`, `Invalid array length`, `Invalid time value`, `Invalid regular expression`, `Do not know how to serialize a BigInt`, `Class constructor ... cannot be invoked without 'new'`, `Invalid URL`, `Failed to fetch` |
+| Reference / scope | `is not defined`, `Cannot access 'x' before initialization`, `Invalid left-hand side in assignment`, `require is not defined` |
+| Syntax errors | `Unexpected identifier`, `Unexpected token`, `Unexpected end of input`, `Missing catch or finally after try`, `Illegal return statement`, `Invalid or unexpected token`, `... has already been declared` |
+| Modules / ESM | `Cannot find module`, `Cannot find package`, `does not provide an export named`, `require() of ES Module`, `Cannot use import statement outside a module` |
+| Node.js / system | `ENOENT`, `EACCES`, `EPERM`, `EISDIR`, `EADDRINUSE`, `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `ENOTFOUND`, `EPIPE`, `ERR_INVALID_ARG_TYPE`, `ERR_HTTP_HEADERS_SENT`, `digital envelope routines::unsupported` |
+| JSON, HTTP & async | `Unexpected token < in JSON`, `Unexpected end of JSON input`, `socket hang up`, `CORS`, `status code 404` / `500`, `timeout of 2000ms exceeded`, `await is only valid in async functions` |
+| Package managers | `npm ERR! 404` / `code E404`, `ERESOLVE`, `peerinvalid` |
+| TypeScript | `is not assignable to type`, `does not exist on type`, `Object is possibly 'null'` / `'undefined'`, `Cannot find name`, `TS1005` / `TS1003` / `TS1128` / `TS1002`, `No overload matches this call`, `Cannot find global type` |
+| Libraries & frameworks | Mongoose (`buffering timed out`, `E11000`, `validation failed`), JWT (`jwt malformed`, `secretOrPrivateKey must have a value`), React (`Invalid hook call`, `Rendered more hooks than during the previous render`, `Objects are not valid as a React child`, `Too many re-renders`, `Each child in a list should have a unique "key" prop`) |
+
+After editing `lib/database.json`, run `node scripts/extractlocals.ts` to refresh `locales/en.json` and `npm test` to check every entry.
+
+---
+
 ## 🧠 System Architecture
 
 ErrLens operates on a three-stage intelligent pipeline to turn confusion into clarity:
