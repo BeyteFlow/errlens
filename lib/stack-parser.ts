@@ -23,13 +23,35 @@ export interface SourceSnippet {
   lines: SnippetLine[];
 }
 
-// Matches Node-style stack trace frames:
+// Matches Node-style stack trace lines:
 //   at Object.<anonymous> (/path/to/file.js:10:5)
 //   at Module._compile (node:internal/modules/cjs/loader:1256:14)
 //   at /path/to/file.js:10:5
 //   at file:///path/to/file.js:10:5
 //   at async Function.run (/path/to/file.js:12:3)
-const FRAME_LINE_RE = /^\s*at\s+(?:async\s+)?(.+)$/;
+//
+// Parsed manually instead of with a single regex: the original pattern
+// (^\s*at\s+(?:async\s+)?(.+)$) has overlapping whitespace quantifiers, which
+// is polynomial on hostile input (CodeQL js/polynomial-redos).
+const LEADING_WHITESPACE_RE = /^\s+/;
+
+function parseStackLine(line: string): StackFrame | null {
+  // Strip the leading indentation.
+  let rest = line.replace(LEADING_WHITESPACE_RE, "");
+  // A frame must start with "at" followed by at least one whitespace char.
+  if (!rest.startsWith("at") || !LEADING_WHITESPACE_RE.test(rest.slice(2))) {
+    return null;
+  }
+  rest = rest.slice(2).replace(LEADING_WHITESPACE_RE, "");
+
+  // Optional "async " prefix (only when "async" is a whole word).
+  if (rest.startsWith("async") && LEADING_WHITESPACE_RE.test(rest.slice(5))) {
+    rest = rest.slice(5).replace(LEADING_WHITESPACE_RE, "");
+  }
+  if (!rest) return null;
+
+  return parseFrame(rest);
+}
 
 function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
@@ -75,8 +97,7 @@ function parseStackTrace(errorString: unknown): StackFrame[] {
 
   const frames: StackFrame[] = [];
   for (const line of input.split(/\r?\n/)) {
-    if (!FRAME_LINE_RE.test(line)) continue;
-    const frame = parseFrame(line.replace(FRAME_LINE_RE, "$1"));
+    const frame = parseStackLine(line);
     if (frame) frames.push(frame);
   }
   return frames;

@@ -64,6 +64,27 @@ test("returns [] for empty input and non-frames", () => {
   assert.equal(parseFrame("not a frame"), null);
 });
 
+test("only treats 'at' followed by whitespace as a frame marker", () => {
+  // "at" must be a whole word; "atfoo", "at" alone, and "at/path" are not frames.
+  assert.deepEqual(parseStackTrace("atfoo (/x.js:1:1)"), []);
+  assert.deepEqual(parseStackTrace("    at"), []);
+  assert.deepEqual(parseStackTrace("at/x.js:1:1"), []);
+  assert.deepEqual(parseStackTrace("async at /x.js:1:1"), []);
+
+  // "async" is only stripped when it is a separate word.
+  const spaced = parseStackTrace("    at   /x.js:1:2");
+  assert.equal(spaced.length, 1);
+  assert.equal(spaced[0].file, "/x.js");
+
+  const asyncWord = parseStackTrace("    at async run (/x.js:2:3)");
+  assert.equal(asyncWord.length, 1);
+  assert.equal(asyncWord[0].function, "run");
+
+  const asyncName = parseStackTrace("    at asyncRunner (/x.js:4:5)");
+  assert.equal(asyncName.length, 1);
+  assert.equal(asyncName[0].function, "asyncRunner");
+});
+
 test("source snippets, bounds and safety checks", () => {
   const tmpDir = fs.mkdtempSync(
     path.join(process.cwd(), ".errlens-stack-test-")
