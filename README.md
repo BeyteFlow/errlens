@@ -327,6 +327,27 @@ errlens run app.js --lang ja
 
 ---
 
+## 📚 Error Coverage
+
+ErrLens ships **158** built-in error explanations in `lib/database.json`. Matching is case-insensitive and whitespace-insensitive (line-wrapped or oddly spaced messages still match), and the longest, most specific phrase wins.
+
+| Category | Example errors |
+|----------|----------------|
+| Runtime / Type errors | `Cannot read properties of undefined` / `null`, `Cannot set properties of undefined` / `null`, `x is not a constructor`, `Cannot destructure property`, `Reduce of empty array with no initial value`, `Invalid array length`, `Invalid time value`, `Invalid regular expression`, `Do not know how to serialize a BigInt`, `Class constructor ... cannot be invoked without 'new'`, `Invalid URL`, `Failed to fetch`, `Cannot assign to read only property`, `Cannot mix BigInt and other types`, `Cannot convert a Symbol value to a string`, `Cannot use 'in' operator`, `Right-hand side of 'instanceof' is not callable`, `is not async iterable` |
+| Reference / scope | `is not defined`, `Cannot access 'x' before initialization`, `Invalid left-hand side in assignment`, `require is not defined` |
+| Syntax errors | `Unexpected identifier`, `Unexpected token`, `Unexpected end of input`, `Missing catch or finally after try`, `Illegal return statement`, `Invalid or unexpected token`, `... has already been declared`, `Unterminated template literal`, `Invalid shorthand property initializer`, `Invalid destructuring assignment target`, `Rest parameter must be last formal parameter` |
+| Modules / ESM | `Cannot find module`, `Cannot find package`, `does not provide an export named`, `require() of ES Module`, `Cannot use import statement outside a module`, `Unknown file extension` |
+| Node.js / system | `ENOENT`, `EACCES`, `EPERM`, `EISDIR`, `EMFILE`, `ENOSPC`, `ENOTEMPTY`, `EROFS`, `EADDRINUSE`, `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `ENOTFOUND`, `EPIPE`, `EAI_AGAIN`, `ENETUNREACH`, `ERR_INVALID_ARG_TYPE`, `ERR_HTTP_HEADERS_SENT`, `ERR_ASSERTION`, `ERR_INVALID_CHAR`, `ERR_STREAM_WRITE_AFTER_END`, `ERR_UNKNOWN_FILE_EXTENSION`, `digital envelope routines::unsupported`, `NODE_MODULE_VERSION`, `JavaScript heap out of memory`, `maxBuffer length exceeded` |
+| TLS / certificates | `SELF_SIGNED_CERT_IN_CHAIN`, `certificate has expired`, `self signed certificate` |
+| HTTP, JSON & async | `Unexpected token < in JSON`, `Unexpected end of JSON input`, `socket hang up`, `CORS`, `status code 404` / `500`, `Cannot set headers after they are sent`, `write after end`, `Invalid character in header content`, `Cannot GET`, `Network Error`, `timeout of 2000ms exceeded`, `This operation was aborted`, `await is only valid in async functions` |
+| Package managers | `npm ERR! 404` / `code E404`, `ERESOLVE`, `peerinvalid`, `Missing script`, `EBADENGINE` |
+| TypeScript | `is not assignable to type`, `does not exist on type`, `Object is possibly 'null'` / `'undefined'`, `Cannot find name`, `TS1005` / `TS1003` / `TS1128` / `TS1002`, `No overload matches this call`, `Cannot find global type`, `is of type 'unknown'`, `Expression expected`, `cannot be applied to types`, `Cannot redeclare block-scoped variable`, `This expression is not callable`, `must be imported using a type-only import`, `allowImportingTsExtensions` |
+| Libraries & frameworks | Mongoose (`buffering timed out`, `E11000`, `validation failed`, `Cast to ObjectId failed`), JWT (`jwt malformed`, `jwt expired`, `invalid signature`, `secretOrPrivateKey must have a value`), React (`Invalid hook call`, `Rendered more hooks than during the previous render`, `Objects are not valid as a React child`, `Too many re-renders`, `Each child in a list should have a unique "key" prop`, `Maximum update depth exceeded`, `Cannot update a component`, `Hydration failed`), Prisma (`Can't reach database server`), Postgres (`password authentication failed for user`), MySQL (`Access denied for user`), Vite (`Failed to resolve import`), webpack (`Can't resolve`) |
+
+After editing `lib/database.json`, run `node scripts/extractlocals.ts` to refresh `locales/en.json` and `npm test` to check every entry.
+
+---
+
 ## 🧠 System Architecture
 
 ErrLens operates on a three-stage intelligent pipeline to turn confusion into clarity:

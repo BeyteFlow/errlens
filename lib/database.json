@@ -587,5 +587,693 @@
     "why": "Missing @types package or global declaration file.",
     "fixes": ["Install types: npm install -D @types/<pkg>", "Add a .d.ts declaration file", "Check tsconfig.json 'types' and 'typeRoots'"],
     "example": "declare const myGlobal: MyType; // if MyType isn't defined"
+  },
+  {
+    "name": "TypeError: Cannot read properties of null",
+    "match": "Cannot read properties of null",
+    "explanation": "You are trying to read a property from a variable that is currently null.",
+    "why": "The variable was explicitly set to null, or a DOM/API lookup found nothing.",
+    "fixes": ["Use optional chaining: user?.name", "Fall back to a default: data ?? {}", "Check the value with if before accessing it"],
+    "example": "const name = user?.name ?? 'Guest';"
+  },
+  {
+    "name": "TypeError: Cannot set properties of undefined",
+    "match": "Cannot set properties of undefined",
+    "explanation": "You are trying to assign a property on a variable that is undefined.",
+    "why": "The object was never created, or the function meant to return it returned nothing.",
+    "fixes": ["Create the object first: const obj = {};", "Guard the assignment: if (obj) obj.prop = value;", "Use optional chaining for method calls: obj?.setValue(v)"],
+    "example": "const user = {}; user.name = 'Ada';"
+  },
+  {
+    "name": "TypeError: Cannot set properties of null",
+    "match": "Cannot set properties of null",
+    "explanation": "You are trying to assign a property on a variable that is null.",
+    "why": "The element or object was not found, so the code is writing to null.",
+    "fixes": ["Check the value exists before assigning: if (el) el.textContent = text;", "Fall back to a default object: const obj = maybeObj ?? {};", "Use optional chaining for method calls: el?.setAttribute('id', 'x')"],
+    "example": "const el = document.querySelector('#app'); if (el) el.textContent = 'Ready';"
+  },
+  {
+    "name": "TypeError: x is not a constructor",
+    "match": "is not a constructor",
+    "explanation": "You used 'new' with something that isn't a class or constructor function.",
+    "why": "The import is wrong (default vs named), the value is undefined, or a factory function was called with new.",
+    "fixes": ["Check that the imported name is a class or function", "Remove 'new' if it's a factory function", "Verify the module's export style (default vs named)"],
+    "example": "import User from './user.js'; const user = new User('Ada');"
+  },
+  {
+    "name": "TypeError: Cannot destructure property 'x' of undefined/null",
+    "match": "Cannot destructure property",
+    "explanation": "You are destructuring a value that is undefined or null.",
+    "why": "The object you are unpacking wasn't initialized, or the API returned nothing.",
+    "fixes": ["Default the value: const { name } = user ?? {};", "Use a default parameter: function greet({ name } = {}) {}", "Check the value before destructuring"],
+    "example": "const { name } = user ?? {};"
+  },
+  {
+    "name": "TypeError: Reduce of empty array with no initial value",
+    "match": "Reduce of empty array with no initial value",
+    "explanation": "You called reduce() on an empty array without providing an initial value.",
+    "why": "The array had no items, so reduce had nothing to start from.",
+    "fixes": ["Pass an initial value: arr.reduce((a, b) => a + b, 0)", "Check that the array isn't empty before reducing", "Use a default: items.reduce((sum, item) => sum + item.price, 0)"],
+    "example": "const total = items.reduce((sum, item) => sum + item.price, 0);"
+  },
+  {
+    "name": "RangeError: Invalid array length",
+    "match": "Invalid array length",
+    "explanation": "You tried to create an array with a negative, fractional, or too-large length.",
+    "why": "new Array(n) or arr.length was set to an invalid number (for example -1 or 1.5).",
+    "fixes": ["Use a non-negative integer for length", "Check the value passed to new Array(n)", "Use [] and push() instead of preallocating with a bad size"],
+    "example": "const items = new Array(Math.max(0, Math.floor(n)));"
+  },
+  {
+    "name": "RangeError: Invalid time value",
+    "match": "Invalid time value",
+    "explanation": "You tried to format or serialize an invalid Date.",
+    "why": "The date string was unparseable or the timestamp was NaN, so toISOString() failed.",
+    "fixes": ["Validate the date: const d = new Date(value); if (Number.isNaN(d.getTime())) ...", "Fix the input format (ISO 8601 works everywhere)", "Guard formatters before calling toISOString()"],
+    "example": "const d = new Date(input); if (Number.isNaN(d.getTime())) console.log('Invalid date');"
+  },
+  {
+    "name": "SyntaxError: Invalid regular expression",
+    "match": "Invalid regular expression",
+    "explanation": "The regular expression you built or wrote has invalid syntax.",
+    "why": "Unescaped special characters, an unclosed group, or a pattern built from user input.",
+    "fixes": ["Escape dynamic input before passing it to new RegExp()", "Balance parentheses, brackets and quotes", "Test the pattern in a regex playground"],
+    "example": "const re = /^[a-z]+$/i; // check brackets and groups"
+  },
+  {
+    "name": "TypeError: Do not know how to serialize a BigInt",
+    "match": "Do not know how to serialize a BigInt",
+    "explanation": "JSON.stringify() cannot serialize BigInt values.",
+    "why": "An object contains a BigInt (for example a database ID) and was passed to JSON.stringify.",
+    "fixes": ["Convert to string: id.toString()", "Add a replacer: JSON.stringify(obj, (k, v) => typeof v === 'bigint' ? v.toString() : v)", "Store IDs as strings"],
+    "example": "JSON.stringify({ id: 42n }, (_, v) => typeof v === 'bigint' ? v.toString() : v);"
+  },
+  {
+    "name": "TypeError: Class constructor cannot be invoked without 'new'",
+    "match": "cannot be invoked without 'new'",
+    "explanation": "You called a class like a regular function, but classes must be created with 'new'.",
+    "why": "A class was called as fn() instead of new fn().",
+    "fixes": ["Add 'new': new MyClass()", "Check whether the export is a class or a factory function", "Use the factory function if the library provides one"],
+    "example": "const user = new User('Ada');"
+  },
+  {
+    "name": "ReferenceError: Cannot access 'x' before initialization",
+    "match": "before initialization",
+    "explanation": "You used a let/const variable before its declaration ran.",
+    "why": "The variable is in the temporal dead zone, or two modules import each other in a circular chain.",
+    "fixes": ["Move the declaration above its first use", "Check for circular imports between modules", "Move the code into a function that runs after initialization"],
+    "example": "const user = loadUser(); const name = user.name; // declare before use"
+  },
+  {
+    "name": "TypeError: Invalid URL",
+    "match": "Invalid URL",
+    "explanation": "new URL() received a string that isn't a valid absolute URL.",
+    "why": "The URL is missing a protocol (https://), has a typo, or was built from an empty variable.",
+    "fixes": ["Include the protocol: new URL('https://example.com')", "Pass a base: new URL(path, 'https://example.com')", "Check the value isn't empty or undefined"],
+    "example": "const url = new URL('/api/users', 'https://api.example.com');"
+  },
+  {
+    "name": "TypeError: Failed to fetch",
+    "match": "Failed to fetch",
+    "explanation": "The browser could not complete a fetch() request.",
+    "why": "The server is down, the URL is wrong, CORS blocked the request, or the network is offline.",
+    "fixes": ["Check the URL and whether the server is running", "Check CORS headers on the server", "Wrap fetch in try/catch and show a retry message"],
+    "example": "try { const res = await fetch(url); } catch (err) { console.error('Network error', err); }"
+  },
+  {
+    "name": "SyntaxError: Unexpected identifier",
+    "match": "Unexpected identifier",
+    "explanation": "JavaScript found a word or token where it didn't expect one.",
+    "why": "A missing operator, comma, or quote, or a stray word between statements.",
+    "fixes": ["Check the line for a missing comma, + or quote", "Look at the line above the reported location", "Make sure strings are closed and concatenation uses +"],
+    "example": "console.log('Hello ' + name); // not console.log('Hello ' name)"
+  },
+  {
+    "name": "SyntaxError: Unexpected token",
+    "match": "Unexpected token",
+    "explanation": "JavaScript ran into a character it can't parse at this point.",
+    "why": "Usually a typo: an extra bracket, a missing comma, an unclosed string, or a stray character.",
+    "fixes": ["Check the line reported in the stack trace and the line before it", "Count brackets, braces and quotes", "Make sure you're not mixing HTML or TypeScript syntax into plain JS"],
+    "example": "const user = { name: 'Ada', age: 36 };"
+  },
+  {
+    "name": "SyntaxError: Missing catch or finally after try",
+    "match": "Missing catch or finally after try",
+    "explanation": "A try block must be followed by catch, finally, or both.",
+    "why": "The catch/finally block was forgotten or separated by other code.",
+    "fixes": ["Add a catch block: try { ... } catch (err) { ... }", "Or add finally { ... }", "Check for a stray semicolon or brace between try and catch"],
+    "example": "try { run(); } catch (err) { console.error(err); }"
+  },
+  {
+    "name": "SyntaxError: Illegal return statement",
+    "match": "Illegal return statement",
+    "explanation": "'return' was used outside of a function.",
+    "why": "The return is at the top level of a script or module, or a closing brace ended the function too early.",
+    "fixes": ["Move the return inside a function", "Check brace placement so the return stays inside the function", "Remove the top-level return in a CommonJS module"],
+    "example": "function main() { return 42; }"
+  },
+  {
+    "name": "ReferenceError: Invalid left-hand side in assignment",
+    "match": "Invalid left-hand side in assignment",
+    "explanation": "The left side of '=' cannot be assigned to.",
+    "why": "Using a literal or expression on the left, or mixing up '=' with '=='.",
+    "fixes": ["Assign to a variable or property: x = 1;", "Use '===' for comparisons", "For defaults use ||=, ??= or a normal assignment"],
+    "example": "let x; x = 1; // not 1 = x"
+  },
+  {
+    "name": "SyntaxError: Cannot use import statement outside a module",
+    "match": "Cannot use import statement outside a module",
+    "explanation": "You used ESM 'import' syntax in a file Node treats as CommonJS.",
+    "why": "package.json lacks \"type\": \"module\", the file has a .cjs extension, or it runs in an older environment.",
+    "fixes": ["Add \"type\": \"module\" to package.json", "Or rename the file to .mjs", "Or convert the import to require()"],
+    "example": "\"type\": \"module\" // in package.json"
+  },
+  {
+    "name": "Error [ERR_MODULE_NOT_FOUND]: Cannot find package",
+    "match": "Cannot find package",
+    "explanation": "The ES module you are importing isn't installed.",
+    "why": "The package is missing from node_modules, misspelled, or you forgot to install dependencies.",
+    "fixes": ["Run npm install", "Check the package name spelling", "Run npm install <pkg> if it's a new dependency"],
+    "example": "npm install express"
+  },
+  {
+    "name": "SyntaxError: The requested module does not provide an export named",
+    "match": "does not provide an export named",
+    "explanation": "You imported a named export that the module doesn't have.",
+    "why": "The name is misspelled, it's a default export, or the module is CommonJS.",
+    "fixes": ["Check the module's exports", "For default exports use: import foo from './module.js'", "For CommonJS modules use a default import: import pkg from './module.cjs'"],
+    "example": "import express from 'express'; // default import"
+  },
+  {
+    "name": "Error [ERR_REQUIRE_ESM]: require() of ES Module",
+    "match": "require() of ES Module",
+    "explanation": "A CommonJS file used require() on a package that is ESM-only.",
+    "why": "The package only ships ES modules and cannot be loaded with require().",
+    "fixes": ["Switch to ESM: use import instead of require()", "Or use dynamic import: const mod = await import('pkg')", "Or pin an older CommonJS-compatible version"],
+    "example": "const ora = (await import('ora')).default;"
+  },
+  {
+    "name": "TypeError [ERR_INVALID_ARG_TYPE]",
+    "match": "ERR_INVALID_ARG_TYPE",
+    "explanation": "A Node.js API received an argument of the wrong type.",
+    "why": "Something expected a string, Buffer, or object but got undefined, a number, or the wrong structure.",
+    "fixes": ["Read the argument name in the error message", "Log typeof value before the call", "Convert with String(value), Number(value) or Buffer.from(value) as needed"],
+    "example": "if (typeof filePath !== 'string') throw new TypeError('filePath must be a string');"
+  },
+  {
+    "name": "Error: digital envelope routines::unsupported (ERR_OSSL_EVP_UNSUPPORTED)",
+    "match": "digital envelope routines::unsupported",
+    "explanation": "The OpenSSL version bundled with newer Node versions rejects an old crypto algorithm.",
+    "why": "Webpack, old build tools, or a project using md4 hashing runs on Node 17+ with OpenSSL 3.",
+    "fixes": ["Upgrade the build tool (webpack 5, vite, etc.)", "As a temporary workaround set NODE_OPTIONS=--openssl-legacy-provider", "Replace md4 with sha256 in your hash config"],
+    "example": "NODE_OPTIONS=--openssl-legacy-provider npm run build"
+  },
+  {
+    "name": "Error: EISDIR: illegal operation on a directory",
+    "match": "EISDIR",
+    "explanation": "A file operation was attempted on a directory path.",
+    "why": "fs.readFile/writeFile got a folder instead of a file, or the path is missing the file name.",
+    "fixes": ["Append a file name: path.join(dir, 'file.txt')", "Use fs.readdir() to list a directory", "Check that a file isn't being written over a folder path"],
+    "example": "fs.readFile(path.join(__dirname, 'data', 'file.json'), 'utf8', cb);"
+  },
+  {
+    "name": "Error: EPERM: operation not permitted",
+    "match": "EPERM",
+    "explanation": "The operating system refused a file operation.",
+    "why": "Missing permissions, the file is open in another program, or antivirus/OneDrive is locking it (common on Windows).",
+    "fixes": ["Close programs using the file and retry", "Run with proper permissions or change the file owner", "For install issues, run the terminal as administrator"],
+    "example": "try { fs.writeFileSync(file, data); } catch (err) { if (err.code === 'EPERM') console.error('File is locked'); }"
+  },
+  {
+    "name": "Error: ETIMEDOUT",
+    "match": "ETIMEDOUT",
+    "explanation": "A network connection or request timed out before it got a response.",
+    "why": "The remote server is down, unreachable, slow, or a firewall is dropping packets.",
+    "fixes": ["Check the host/URL and whether the service is running", "Retry with a longer timeout", "Check firewall, VPN or proxy settings"],
+    "example": "const res = await fetch(url, { signal: AbortSignal.timeout(5000) });"
+  },
+  {
+    "name": "Error: ECONNRESET",
+    "match": "ECONNRESET",
+    "explanation": "The other side closed the connection unexpectedly.",
+    "why": "The server crashed, restarted, or closed the socket while your request was in flight.",
+    "fixes": ["Retry the request with backoff", "Check the server logs for crashes", "Make sure the server sends a complete response"],
+    "example": "for (let i = 0; i < 3; i++) { try { await request(); break; } catch (e) { if (e.code !== 'ECONNRESET') throw e; } }"
+  },
+  {
+    "name": "npm ERR! ERESOLVE unable to resolve dependency tree",
+    "match": "ERESOLVE",
+    "explanation": "npm couldn't find a set of package versions that satisfy each other's peer dependencies.",
+    "why": "Two packages require incompatible versions of the same peer dependency.",
+    "fixes": ["Try npm install --legacy-peer-deps", "Or update the conflicting packages to versions that share a peer", "Check which peer dependency is reported in the error"],
+    "example": "npm install --legacy-peer-deps"
+  },
+  {
+    "name": "npm ERR! code E404",
+    "match": "code E404",
+    "explanation": "npm could not find the package you tried to install.",
+    "why": "The package name is misspelled, the package was unpublished, or the configured registry doesn't have it.",
+    "fixes": ["Check the package name spelling", "Check your registry: npm config get registry", "For private packages make sure you are logged in: npm login"],
+    "example": "npm install express"
+  },
+  {
+    "name": "Error: Invalid hook call (React)",
+    "match": "Invalid hook call",
+    "explanation": "A React hook was called where React can't track it.",
+    "why": "Hooks were called inside a condition or loop, outside a component, or two copies of React are installed.",
+    "fixes": ["Call hooks only at the top level of function components", "Check for duplicate react versions: npm ls react", "Make sure the component uses the same React instance as the renderer"],
+    "example": "function User() { const [name, setName] = useState(''); return null; }"
+  },
+  {
+    "name": "Error: Rendered more hooks than during the previous render",
+    "match": "Rendered more hooks than during the previous render",
+    "explanation": "A component ran more hooks on this render than on the previous one.",
+    "why": "A hook (useState/useEffect) was placed after an early return or inside a condition.",
+    "fixes": ["Move all hooks above any early return", "Remove hooks from conditions and loops", "Use a separate component for conditional rendering"],
+    "example": "function Profile({ user }) { const [name, setName] = useState(''); if (!user) return null; return name; }"
+  },
+  {
+    "name": "Error: Objects are not valid as a React child",
+    "match": "Objects are not valid as a React child",
+    "explanation": "A plain JavaScript object was rendered directly in JSX.",
+    "why": "You rendered {user} or {error} instead of a string or element, or forgot to map an array.",
+    "fixes": ["Render a field: <span>{user.name}</span>", "Or serialize it: JSON.stringify(user)", "Use .map() with keys for arrays"],
+    "example": "<h1>{user.name}</h1>"
+  },
+  {
+    "name": "Error: Too many re-renders. React limits the number of renders",
+    "match": "Too many re-renders",
+    "explanation": "A component keeps updating its state during render, causing an infinite loop.",
+    "why": "setState was called during render, or an event handler was invoked immediately: onClick={setCount(1)}.",
+    "fixes": ["Pass a function to event handlers: onClick={() => setCount(1)}", "Call setState in an effect or event, not during render", "Guard state updates with a condition"],
+    "example": "<button onClick={() => setCount(count + 1)}>+</button>"
+  },
+  {
+    "name": "Warning: Each child in a list should have a unique 'key' prop",
+    "match": "Each child in a list should have a unique",
+    "explanation": "React needs a stable key to tell list items apart when re-rendering.",
+    "why": "Items returned from .map() are missing the key prop or have duplicate keys.",
+    "fixes": ["Add a stable id: <li key={item.id}>{item.name}</li>", "Avoid using the array index as key when items can reorder", "Make sure keys are unique among siblings"],
+    "example": "items.map((item) => <li key={item.id}>{item.name}</li>)"
+  },
+  {
+    "name": "FATAL ERROR: JavaScript heap out of memory",
+    "match": "JavaScript heap out of memory",
+    "explanation": "Node.js ran out of memory while running your code.",
+    "why": "A huge array or string, an infinite loop that keeps allocating, or a memory leak exceeded the heap limit.",
+    "fixes": ["Raise the limit: node --max-old-space-size=4096 app.js", "Find the leak or unbounded array/loop", "Stream large files instead of loading them into memory"],
+    "example": "node --max-old-space-size=4096 app.js"
+  },
+  {
+    "name": "Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client",
+    "match": "Cannot set headers after they are sent",
+    "explanation": "Your code tried to change the response headers after the response was already sent.",
+    "why": "res.send() or res.json() was called twice, or an async callback ran after the first response.",
+    "fixes": ["Return after sending: if (err) return res.status(500).send(err);", "Make sure only one res.send/res.json/res.end call runs per request", "Move response calls so they cannot both run"],
+    "example": "app.get('/user', (req, res) => { if (!user) return res.status(404).end(); res.json(user); });"
+  },
+  {
+    "name": "Error: stdout maxBuffer length exceeded",
+    "match": "maxBuffer length exceeded",
+    "explanation": "A child process wrote more output than exec()/execSync() buffers by default.",
+    "why": "The default maxBuffer is small (1 MB) and the command printed more than that.",
+    "fixes": ["Pass a bigger buffer: exec(cmd, { maxBuffer: 10 * 1024 * 1024 })", "Use spawn() and stream the output instead", "Limit the command's output (for example with --silent)"],
+    "example": "execSync('npm test', { maxBuffer: 10 * 1024 * 1024, stdio: 'inherit' });"
+  },
+  {
+    "name": "TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension",
+    "match": "Unknown file extension",
+    "explanation": "Node.js doesn't know how to load a file with this extension.",
+    "why": "Trying to run or import a .ts, .tsx, .jsx, .vue or .css file directly without a loader or compiler.",
+    "fixes": ["Compile it first or use a runner: tsx, ts-node, vite", "On Node 22.18+ run .ts files directly (type stripping)", "Check the import path has the right extension (.js vs .ts)"],
+    "example": "node bin/index.ts"
+  },
+  {
+    "name": "Error [ERR_STREAM_WRITE_AFTER_END]: write after end",
+    "match": "write after end",
+    "explanation": "Something wrote to a stream after calling end() on it.",
+    "why": "The response or file stream was already ended, and another write happened later.",
+    "fixes": ["Only call res.write()/res.end() once and return afterwards", "Check the stream is still writable: if (!res.writableEnded) res.write(data)", "Wait for async work before ending the stream"],
+    "example": "if (!res.writableEnded) res.end('done');"
+  },
+  {
+    "name": "Error: EMFILE: too many open files",
+    "match": "EMFILE",
+    "explanation": "The process opened more files or sockets than the operating system allows.",
+    "why": "A loop opens files without closing them, or there are too many concurrent connections.",
+    "fixes": ["Close files with fs.close() or use fs.promises with await", "Process files sequentially or in small batches", "Raise the limit: ulimit -n 4096 (macOS/Linux)"],
+    "example": "for (const file of files) { await fs.promises.readFile(file); }"
+  },
+  {
+    "name": "Error: ENOSPC: no space left on device",
+    "match": "ENOSPC",
+    "explanation": "The disk is full, or the system ran out of file watchers.",
+    "why": "No free disk space, or on Linux too many file watchers were registered.",
+    "fixes": ["Free up disk space: df -h", "Clear caches: npm cache clean --force", "On Linux raise watchers: echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf"],
+    "example": "df -h"
+  },
+  {
+    "name": "Error: ENOTEMPTY: directory not empty",
+    "match": "ENOTEMPTY",
+    "explanation": "A directory was removed or renamed while it still had files inside.",
+    "why": "fs.rmdir()/fs.unlink() was used on a non-empty folder, or a build tool raced with file writes.",
+    "fixes": ["Use recursive removal: fs.rm(dir, { recursive: true, force: true })", "Close watchers or processes writing into the folder first", "Check what is still inside the directory"],
+    "example": "await fs.promises.rm(outDir, { recursive: true, force: true });"
+  },
+  {
+    "name": "Error: EROFS: read-only file system",
+    "match": "EROFS",
+    "explanation": "Something tried to write to a file system that is read-only.",
+    "why": "Writing inside the app bundle, a mounted read-only volume, or a container without a writable layer.",
+    "fixes": ["Write to a writable path such as os.tmpdir() or a mounted data volume", "Fix file permissions or mount options", "Don't write into node_modules or the build output directory"],
+    "example": "const dir = path.join(os.tmpdir(), 'my-app');"
+  },
+  {
+    "name": "Error: getaddrinfo EAI_AGAIN",
+    "match": "EAI_AGAIN",
+    "explanation": "The DNS lookup failed temporarily.",
+    "why": "No network connection, DNS server unreachable, or a flaky VPN/proxy.",
+    "fixes": ["Check your internet connection and VPN", "Retry the request (EAI_AGAIN is often transient)", "Try another DNS resolver or check /etc/resolv.conf"],
+    "example": "const res = await fetch(url).catch(() => retry(url));"
+  },
+  {
+    "name": "Error: connect ENETUNREACH",
+    "match": "ENETUNREACH",
+    "explanation": "The network is unreachable from this machine or container.",
+    "why": "No route to the host: offline machine, missing route, IPv6-only address, or firewall.",
+    "fixes": ["Check the host/port and your network connection", "If the host resolves to IPv6, try forcing IPv4: dns.setDefaultResultOrder('ipv4first')", "Check container network settings and firewall rules"],
+    "example": "import dns from 'node:dns'; dns.setDefaultResultOrder('ipv4first');"
+  },
+  {
+    "name": "Error: SELF_SIGNED_CERT_IN_CHAIN",
+    "match": "SELF_SIGNED_CERT_IN_CHAIN",
+    "explanation": "Node.js rejected a TLS certificate because the chain contains a self-signed certificate.",
+    "why": "You are behind a corporate proxy or antivirus that intercepts HTTPS, or using a self-signed certificate.",
+    "fixes": ["Trust the corporate CA: set NODE_EXTRA_CA_CERTS=/path/to/ca.pem", "Fix the server certificate so it's signed by a trusted CA", "Only for local dev: NODE_TLS_REJECT_UNAUTHORIZED=0 (never in production)"],
+    "example": "NODE_EXTRA_CA_CERTS=corp-ca.pem node app.js"
+  },
+  {
+    "name": "Error: certificate has expired",
+    "match": "certificate has expired",
+    "explanation": "The TLS certificate of the server you connected to is expired.",
+    "why": "The remote site forgot to renew its certificate, or your system clock is wrong.",
+    "fixes": ["Check the system date and time", "Use a valid certificate (or Let's Encrypt auto-renewal) on the server", "If it's a local proxy, re-generate its certificate"],
+    "example": "openssl s_client -connect example.com:443 -servername example.com </dev/null 2>/dev/null | openssl x509 -noout -dates"
+  },
+  {
+    "name": "Error: self signed certificate",
+    "match": "self signed certificate",
+    "explanation": "The server presented a self-signed TLS certificate that Node doesn't trust.",
+    "why": "A local development server or internal service uses a certificate not issued by a trusted CA.",
+    "fixes": ["For local dev, trust the cert: NODE_EXTRA_CA_CERTS=./cert.pem", "Or pass it to the client: new https.Agent({ ca: fs.readFileSync('cert.pem') })", "Use a real certificate (mkcert / Let's Encrypt) outside local development"],
+    "example": "NODE_EXTRA_CA_CERTS=./localhost.pem node server.js"
+  },
+  {
+    "name": "TypeError [ERR_INVALID_CHAR]: Invalid character in header content",
+    "match": "Invalid character in header content",
+    "explanation": "A response or request header value contains a character that HTTP headers don't allow.",
+    "why": "The header value has a newline, non-ASCII character, or undefined value (for example a path with line breaks).",
+    "fixes": ["Sanitize the value: value.replace(/[^\\t\\x20-\\x7E]/g, '')", "Encode it: encodeURIComponent(value)", "Use the header name from the error message to find the source"],
+    "example": "res.setHeader('X-Request-Id', String(id).replace(/[^\\x20-\\x7E]/g, ''));"
+  },
+  {
+    "name": "Error: NODE_MODULE_VERSION mismatch (native module)",
+    "match": "NODE_MODULE_VERSION",
+    "explanation": "A native Node addon was compiled for a different Node.js version.",
+    "why": "You switched Node versions (or installed packages under another Node) without rebuilding native dependencies.",
+    "fixes": ["Rebuild native modules: npm rebuild", "Delete node_modules and reinstall with the current Node: rm -rf node_modules && npm install", "Use the same Node version as the project (check .nvmrc / engines)"],
+    "example": "npm rebuild"
+  },
+  {
+    "name": "AssertionError [ERR_ASSERTION]",
+    "match": "ERR_ASSERTION",
+    "explanation": "An assert() check failed.",
+    "why": "The value didn't match what the code assumed, or a test assertion failed.",
+    "fixes": ["Read the actual/expected values in the error message", "Check the condition or the code that produced the value", "For tests, update the expectation only if the new behavior is intended"],
+    "example": "assert.strictEqual(actual, expected);"
+  },
+  {
+    "name": "AbortError: This operation was aborted",
+    "match": "This operation was aborted",
+    "explanation": "An operation was cancelled with an AbortSignal.",
+    "why": "fetch() was given a signal that aborted (timeout, request cancelled, component unmounted).",
+    "fixes": ["Handle AbortError separately: if (err.name === 'AbortError') return;", "Increase or remove the timeout if the operation should finish", "Don't abort the signal while the request is still needed"],
+    "example": "try { await fetch(url, { signal }); } catch (err) { if (err.name !== 'AbortError') throw err; }"
+  },
+  {
+    "name": "SyntaxError: Unterminated template literal",
+    "match": "Unterminated template literal",
+    "explanation": "A backtick string (`...`) was never closed.",
+    "why": "A missing closing backtick, or a backtick inside the template that wasn't escaped.",
+    "fixes": ["Add the closing backtick", "Escape backticks inside the template: \\`", "Check multi-line templates for a stray backtick"],
+    "example": "const message = `Hello ${name}`;"
+  },
+  {
+    "name": "SyntaxError: Invalid shorthand property initializer",
+    "match": "Invalid shorthand property initializer",
+    "explanation": "You used '=' inside an object literal where a property name should be.",
+    "why": "A typo like { name = 'Ada' } instead of { name: 'Ada' }.",
+    "fixes": ["Use a colon: { name: 'Ada' }", "Or use shorthand when variable and key match: { name }", "Check destructuring for the opposite mistake: const { name = 'Guest' } = user"],
+    "example": "const user = { name: 'Ada' };"
+  },
+  {
+    "name": "SyntaxError: Invalid destructuring assignment target",
+    "match": "Invalid destructuring assignment target",
+    "explanation": "The left side of a destructuring assignment isn't something that can receive values.",
+    "why": "Trying to destructure into a literal or expression, or using destructuring where a plain identifier is expected.",
+    "fixes": ["Assign to variables: const { name } = user;", "Use parentheses when destructuring into existing variables: ({ name } = user);", "Check for a missing declaration or mismatched brackets"],
+    "example": "let name; ({ name } = user);"
+  },
+  {
+    "name": "SyntaxError: Rest parameter must be last formal parameter",
+    "match": "Rest parameter must be last formal parameter",
+    "explanation": "The ...rest parameter in a function isn't in the last position.",
+    "why": "A parameter was written after ...args, as in function f(...args, last) {}.",
+    "fixes": ["Move ...rest to the end: function f(first, ...rest) {}", "Pass extra options as a separate object instead", "Check arrow functions and destructured parameters too"],
+    "example": "function sum(first, ...rest) { return first + rest.reduce((a, b) => a + b, 0); }"
+  },
+  {
+    "name": "TypeError: Cannot assign to read only property",
+    "match": "Cannot assign to read only property",
+    "explanation": "You tried to change a property that is read-only.",
+    "why": "The object was frozen with Object.freeze(), or it's a module namespace or built-in object whose property can't be written.",
+    "fixes": ["Don't mutate frozen objects, create a copy: const next = { ...obj, prop: value };", "Remove Object.freeze() if mutation is intended", "For module exports, export a function or mutable object instead"],
+    "example": "const next = { ...frozen, name: 'Ada' };"
+  },
+  {
+    "name": "TypeError: Cannot mix BigInt and other types",
+    "match": "Cannot mix BigInt and other types",
+    "explanation": "You used a BigInt together with a regular Number in an arithmetic operation.",
+    "why": "JavaScript doesn't allow implicit conversion between BigInt (10n) and Number (10).",
+    "fixes": ["Convert explicitly: Number(big) + 1 or BigInt(num)", "Keep all operands as BigInt: 10n + 1n", "Store values as strings if you only need to display them"],
+    "example": "const total = Number(count) + 1;"
+  },
+  {
+    "name": "TypeError: Cannot convert a Symbol value to a string",
+    "match": "Cannot convert a Symbol value to a string",
+    "explanation": "A Symbol was used where a string is expected.",
+    "why": "String concatenation, template literals, or object keys implicitly convert values to strings, which fails for Symbols.",
+    "fixes": ["Convert explicitly: sym.description or sym.toString()", "Use the symbol as a key: obj[sym] = value", "Check that the value isn't a Symbol where an ID or string is expected"],
+    "example": "const key = sym.description ?? 'unknown';"
+  },
+  {
+    "name": "TypeError: Cannot use 'in' operator to search for 'x' in ...",
+    "match": "Cannot use 'in' operator",
+    "explanation": "The 'in' operator was used on a value that isn't an object.",
+    "why": "The right side of 'in' is a string, number, undefined or null instead of an object.",
+    "fixes": ["Check the value is an object: if (obj && typeof obj === 'object' && 'key' in obj)", "Use optional chaining for properties: obj?.key !== undefined", "Find where the variable should have been an object"],
+    "example": "if (typeof data === 'object' && data !== null && 'id' in data) console.log(data.id);"
+  },
+  {
+    "name": "TypeError: Right-hand side of 'instanceof' is not callable",
+    "match": "Right-hand side of 'instanceof' is not callable",
+    "explanation": "The value after 'instanceof' isn't a class, constructor function, or Symbol.hasInstance.",
+    "why": "The imported class is undefined (wrong import), or a plain object or string was used on the right side.",
+    "fixes": ["Check the import: import { MyClass } from './my-class.js'", "Make sure the right side is a class or constructor function", "Check for circular imports that leave the class undefined"],
+    "example": "if (err instanceof Error) console.error(err.message);"
+  },
+  {
+    "name": "TypeError: x is not async iterable",
+    "match": "is not async iterable",
+    "explanation": "You used for await...of or another async-iteration construct on a value that isn't async iterable.",
+    "why": "The value is a plain object, a promise, or something else without Symbol.asyncIterator or Symbol.iterator. (Regular arrays and other synchronous iterables are valid.)",
+    "fixes": ["Use a regular for...of for arrays and synchronous iterables", "Add [Symbol.asyncIterator]() to the custom object", "Await the promise first, then iterate over its result: for await (const x of await getStream())"],
+    "example": "for await (const chunk of stream) { process(chunk); }"
+  },
+  {
+    "name": "Error: Network Error (Axios / fetch)",
+    "match": "Network Error",
+    "explanation": "The HTTP request never got a response from the server.",
+    "why": "The server is down or unreachable, the URL is wrong, or CORS blocked the request.",
+    "fixes": ["Check the API URL and that the server is running", "Open the browser dev tools Network tab to see the failed request", "For CORS, allow your origin on the server"],
+    "example": "axios.get('/api/users').catch((err) => console.error(err.message));"
+  },
+  {
+    "name": "CastError: Cast to ObjectId failed for value",
+    "match": "Cast to ObjectId failed",
+    "explanation": "Mongoose couldn't convert the given value into a MongoDB ObjectId.",
+    "why": "You passed an invalid ID (not 24 hex characters), undefined, or a non-string to findById().",
+    "fixes": ["Validate the ID first: if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).end();", "Check the request parameter is actually an ID", "Use a different field for lookups by non-ObjectId values, e.g. slug or uuid"],
+    "example": "if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid id' });"
+  },
+  {
+    "name": "PrismaClientInitializationError: Can't reach database server",
+    "match": "Can't reach database server",
+    "explanation": "Prisma could not connect to your database.",
+    "why": "The database isn't running, DATABASE_URL is wrong, or the host/port is unreachable.",
+    "fixes": ["Check the database is running and the port is correct", "Check DATABASE_URL in .env (user, password, host, database name)", "If using Docker, make sure the container is up and the port is published"],
+    "example": "DATABASE_URL=postgresql://user:pass@localhost:5432/mydb"
+  },
+  {
+    "name": "error: password authentication failed for user",
+    "match": "password authentication failed for user",
+    "explanation": "PostgreSQL rejected the username/password combination.",
+    "why": "Wrong password in the connection string, the role doesn't exist, or pg_hba.conf uses a different auth method.",
+    "fixes": ["Check the password in DATABASE_URL and PG environment variables", "Make sure the user exists: CREATE USER app WITH PASSWORD 'secret';", "If using Docker, check the container's POSTGRES_PASSWORD matches"],
+    "example": "psql postgresql://user:pass@localhost:5432/mydb -c 'select 1'"
+  },
+  {
+    "name": "Error: ER_ACCESS_DENIED_ERROR: Access denied for user",
+    "match": "Access denied for user",
+    "explanation": "MySQL/MariaDB rejected the username, password, or host.",
+    "why": "Wrong credentials, the user isn't allowed to connect from this host, or the database doesn't exist.",
+    "fixes": ["Check DB_USER, DB_PASSWORD and DB_HOST", "Grant access from this host: GRANT ALL ON db.* TO 'user'@'%';", "Make sure you're connecting to the right MySQL instance and port"],
+    "example": "GRANT ALL PRIVILEGES ON mydb.* TO 'app'@'%';"
+  },
+  {
+    "name": "TokenExpiredError: jwt expired",
+    "match": "jwt expired",
+    "explanation": "The JSON Web Token has expired.",
+    "why": "The token's exp claim is in the past, and the client kept using an old token.",
+    "fixes": ["Log in again or refresh the token", "On the server return 401 so the client redirects to login", "Check the exp value when signing: jwt.sign(payload, secret, { expiresIn: '1h' })"],
+    "example": "jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '1h' });"
+  },
+  {
+    "name": "JsonWebTokenError: invalid signature",
+    "match": "invalid signature",
+    "explanation": "The token's signature doesn't match the secret or key used to verify it.",
+    "why": "JWT_SECRET differs between services/environments, the token was tampered with, or a different algorithm signed it.",
+    "fixes": ["Use the same secret for signing and verifying", "Make sure the token wasn't modified or truncated by the client", "Check the algorithm matches: jwt.verify(token, secret, { algorithms: ['HS256'] })"],
+    "example": "jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });"
+  },
+  {
+    "name": "Error: Cannot GET /path (Express 404)",
+    "match": "Cannot GET",
+    "explanation": "Express received a GET request for a route that isn't defined.",
+    "why": "The route isn't registered, has a typo, uses a different HTTP method, or the router isn't mounted.",
+    "fixes": ["Check the route path and method in your Express app", "Make sure app.use('/api', router) is mounted before the 404 handler", "Restart the dev server after adding the route"],
+    "example": "app.get('/api/users', (req, res) => res.json(users));"
+  },
+  {
+    "name": "npm ERR! Missing script",
+    "match": "Missing script",
+    "explanation": "npm tried to run a script name that doesn't exist in package.json.",
+    "why": "A typo in the script name (dev vs develop), or the script was never added.",
+    "fixes": ["List available scripts: npm run", "Add the script under \"scripts\" in package.json", "Check you're running the command in the project folder with the right package.json"],
+    "example": "\"scripts\": { \"dev\": \"vite\", \"build\": \"vite build\" }"
+  },
+  {
+    "name": "npm WARN EBADENGINE Unsupported engine",
+    "match": "EBADENGINE",
+    "explanation": "The package requires a different Node.js (or npm) version than the one you're using.",
+    "why": "package.json engines (or a dependency's engines) doesn't include your current Node version.",
+    "fixes": ["Check your version: node -v", "Switch Node version with nvm / fnm / volta to match .nvmrc or engines", "Or update the engines field if the current version is actually supported"],
+    "example": "nvm use 24"
+  },
+  {
+    "name": "TS18046: 'x' is of type 'unknown'",
+    "match": "is of type 'unknown'",
+    "explanation": "TypeScript only knows the value is 'unknown' (usually a caught error), so it won't let you use it directly.",
+    "why": "useUnknownInCatchVariables is on (strict mode), or a function returns unknown.",
+    "fixes": ["Narrow it: if (err instanceof Error) console.log(err.message)", "Cast when you know the shape: const e = err as MyError", "Type the value properly at its source"],
+    "example": "try { run(); } catch (err) { if (err instanceof Error) console.error(err.message); }"
+  },
+  {
+    "name": "TS1109: Expression expected",
+    "match": "Expression expected",
+    "explanation": "TypeScript expected a value or expression at this position.",
+    "why": "Usually a syntax typo: a stray comma, missing operand, incomplete JSX or ternary, or wrong TypeScript syntax.",
+    "fixes": ["Look at the token just before the reported position", "Check ternary operators (a ? b : c) and object properties", "Remove trailing commas or symbols where a value is required"],
+    "example": "const x = cond ? value : fallback;"
+  },
+  {
+    "name": "TS2365: Operator cannot be applied to types",
+    "match": "cannot be applied to types",
+    "explanation": "You used an operator with operands of incompatible types.",
+    "why": "For example adding a string and number, comparing unrelated types, or using + with objects.",
+    "fixes": ["Convert one side: Number(value) + 1 or String(value) + ' items'", "Check the types reported in the full error message", "Use a type guard or parse the value before the operation"],
+    "example": "const total = Number(price) + shipping;"
+  },
+  {
+    "name": "TS2451: Cannot redeclare block-scoped variable",
+    "match": "Cannot redeclare block-scoped variable",
+    "explanation": "You declared the same let/const variable twice in the same scope.",
+    "why": "Two imports or declarations share a name, or a script declares a global like 'name' that already exists in another file.",
+    "fixes": ["Rename or remove the duplicate declaration", "Add export {} to a file with no imports so TypeScript treats it as a module", "Check imported names for conflicts"],
+    "example": "export {}; const name = 'module-scoped';"
+  },
+  {
+    "name": "TS2349: This expression is not callable",
+    "match": "This expression is not callable",
+    "explanation": "You tried to call something that TypeScript doesn't see as a function.",
+    "why": "The value can be undefined (optional function), is a union with non-functions, or has the wrong type.",
+    "fixes": ["Guard before calling: if (typeof fn === 'function') fn()", "Use optional call syntax: callback?.()", "Fix the type or import so it's a function, not a namespace or object"],
+    "example": "onDone?.();"
+  },
+  {
+    "name": "TS1484: 'X' is a type and must be imported using a type-only import",
+    "match": "must be imported using a type-only import",
+    "explanation": "With verbatimModuleSyntax or isolatedModules, type-only imports must be marked with 'import type'.",
+    "why": "The symbol is a TypeScript type, not a runtime value, and the config requires explicit type imports.",
+    "fixes": ["Use import type: import type { User } from './types.ts'", "Or import both: import { foo, type User } from './module'", "Check verbatimModuleSyntax in tsconfig.json"],
+    "example": "import type { User } from './types.ts';"
+  },
+  {
+    "name": "TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled",
+    "match": "allowImportingTsExtensions",
+    "explanation": "TypeScript rejected an import ending in '.ts' because that option isn't enabled.",
+    "why": "The import uses a .ts extension but tsconfig.json lacks allowImportingTsExtensions.",
+    "fixes": ["Add \"allowImportingTsExtensions\": true to tsconfig.json (requires noEmit or emitDeclarationOnly)", "Or drop the .ts extension from the import", "With rewriteRelativeImportExtensions, tsc rewrites .ts paths to .js on emit"],
+    "example": "\"allowImportingTsExtensions\": true, \"rewriteRelativeImportExtensions\": true"
+  },
+  {
+    "name": "Warning: Cannot update a component while rendering a different component",
+    "match": "Cannot update a component",
+    "explanation": "A state setter from one component was called while another component was rendering.",
+    "why": "Calling setState from a parent during a child's render, or triggering a store update inside render.",
+    "fixes": ["Move the state update into an effect (useEffect) or event handler", "Don't call state setters at the top level of a render function", "Derive the value instead of syncing state during render"],
+    "example": "useEffect(() => { setCount((c) => c + 1); }, [items]);"
+  },
+  {
+    "name": "Error: Maximum update depth exceeded",
+    "match": "Maximum update depth exceeded",
+    "explanation": "React stopped a component from re-rendering itself forever.",
+    "why": "A setState call keeps triggering an effect, or an effect updates state it depends on without a proper condition.",
+    "fixes": ["Check useEffect dependencies and guard state updates", "Avoid setting state unconditionally inside useEffect", "Use an event handler instead of syncing state on every render"],
+    "example": "useEffect(() => { if (items.length === 0) setLoaded(true); }, [items, loaded]);"
+  },
+  {
+    "name": "Error: Hydration failed because the initial UI does not match",
+    "match": "Hydration failed",
+    "explanation": "React/Next.js found that the server-rendered HTML doesn't match what the client rendered.",
+    "why": "Using browser-only values (Date.now(), Math.random(), localStorage, window) during render, or invalid HTML nesting.",
+    "fixes": ["Make the first client render match the server: move browser-only code into useEffect", "Fix invalid HTML nesting (for example a block element inside <p>)", "Next.js: render dynamic values only after mount"],
+    "example": "const [mounted, setMounted] = useState(false); useEffect(() => setMounted(true), []);"
+  },
+  {
+    "name": "Vite: Failed to resolve import",
+    "match": "Failed to resolve import",
+    "explanation": "Vite couldn't find the module you imported.",
+    "why": "A wrong relative path, a missing dependency, or a missing alias for an absolute import.",
+    "fixes": ["Check the file path and its extension", "Install the package if it's a dependency: npm install <pkg>", "Add the path alias to vite.config.js (resolve.alias) or tsconfig paths"],
+    "example": "import { api } from './lib/api.js';"
+  },
+  {
+    "name": "Module not found: Error: Can't resolve",
+    "match": "Can't resolve",
+    "explanation": "Webpack couldn't resolve a module you imported.",
+    "why": "The path is wrong, the package isn't installed, or the file extension or alias doesn't match webpack's resolve settings.",
+    "fixes": ["Check the import path spelling and case (Linux is case-sensitive)", "Install the dependency: npm install <pkg>", "Add an alias in webpack resolve.alias or fix the relative path"],
+    "example": "import { api } from '@/lib/api'; // alias must exist in webpack config"
   }
 ]
