@@ -21,21 +21,21 @@ cd errlens
 
 ### 3. Set Up the Project
 
-**Prerequisites:** Node.js **v20.0.0 or higher** is required (see `engines` field in `package.json`). No Docker, database, or `.env` file is needed.
+**Prerequisites:** Node.js **v22.18.0 or higher** is required (see `engines` in `package.json`). No Docker, database, or `.env` file is needed.
 
 ```bash
-# Install dependencies using npm
-npm install
+# Install dependencies from the lockfile
+npm ci
 
 # Verify the CLI works locally
-node bin/index.js --version
+node bin/index.ts --version
 
-# Run the test suite
+# Type-check and run the test suite
+npm run typecheck
 npm test
-# which runs: node --test test/**/*.test-lang.js
 ```
 
-> **Note:** There is no dev server to start — ErrLens is a CLI tool. After `npm install`, use `node bin/index.js` in place of the `errlens` command to test your changes locally.
+> **Note:** There is no dev server to start — ErrLens is a CLI tool. Node 22.18+ runs the TypeScript source directly; `npm run build` compiles the package to `dist/`.
 
 ---
 
@@ -58,13 +58,16 @@ Branch naming conventions:
 ## ✏️ Making Changes
 
 * Keep your changes small and focused.
-* Write clear and meaningful commit messages.
+* Write clear and meaningful [Conventional Commit](https://www.conventionalcommits.org/) messages so automated releases can calculate the correct version bump.
 
-Example:
+Examples:
 
 ```bash
-git commit -m "Add user authentication feature"
+git commit -m "fix: handle null error messages"
+git commit -m "feat: add support for another runtime error"
 ```
+
+Use `fix:` for backward-compatible bug fixes (patch), `feat:` for backward-compatible features (minor), and include `BREAKING CHANGE:` in the commit body for incompatible changes (major).
 
 ---
 
@@ -116,6 +119,14 @@ git push origin feature/your-feature-name
 * Describe what you changed and why
 * Reference related issues (if any)
 * Keep PRs focused and concise
+
+---
+
+## 🚀 Releases
+
+Releases are managed automatically with Release Please. Conventional commits merged to `main` produce a release pull request with the SemVer version bump and generated `CHANGELOG.md`. After a maintainer merges that release PR, the workflow first runs typecheck, tests, build, and the npm audit on `main`; Release Please then creates the GitHub release, and the workflow checks out and repeats those checks against the exact release tag before publishing to npm. A failed tag check can leave a GitHub release without an npm package; fix the source and make a new release rather than moving or editing the tag. Do not edit package versions or push release tags manually.
+
+If npm publication fails after tag checks pass, rerun the `Release` workflow with **Actions → Run workflow**, providing the existing release tag (for example `v1.2.0`). The workflow verifies the tag, repeats all checks, and skips publication if that version is already on npm. If the retry is older than the highest published version, it uses a `maint-<major>.<minor>` dist-tag so `latest` is not moved backward.
 
 ---
 
