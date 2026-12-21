@@ -3,19 +3,53 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Published GitHub release tag to retry publishing (for example v1.2.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
   issues: write
   pull-requests: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
+      - name: Validate retry release
+        id: retry
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable version tag like v1.2.0, got: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          if ! gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' >/dev/null; then
+            echo "No published GitHub release found for $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.retry.outputs.tag || github.sha }}
+          persist-credentials: false
+
       - name: Use Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -31,14 +65,71 @@ jobs:
 
       - name: Create or update release PR
         id: release
+        if: ${{ github.event_name == 'push' }}
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      - name: Publish to npm
+      - name: Checkout the exact release tag
         if: ${{ steps.release.outputs.release_created == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Verify release tag matches package version
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.release_created == 'true' }}
+        env:
+          RELEASE_TAG: ${{ steps.retry.outputs.tag || steps.release.outputs.tag_name }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const tagVersion = process.env.RELEASE_TAG.slice(1);
+          if (pkg.version !== tagVersion) {
+            console.error(`Release tag ${process.env.RELEASE_TAG} does not match package version ${pkg.version}`);
+            process.exit(1);
+          }
+          NODE
+
+      - name: Reinstall and verify the release tag
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          npm audit --audit-level=high
+
+      - name: Check npm before retry
+        id: npm-version
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_VERSION: ${{ steps.retry.outputs.version }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync } from 'node:fs';
+
+          // Fail closed on registry/network errors; only skip when the version is present.
+          const versions = JSON.parse(execFileSync('npm', ['view', 'errlens', 'versions', '--json'], { encoding: 'utf8' }));
+          if (!Array.isArray(versions)) throw new Error('npm returned an invalid versions list');
+          const exists = versions.includes(process.env.RELEASE_VERSION);
+          appendFileSync(process.env.GITHUB_OUTPUT, `publish=${!exists}\n`);
+          console.log(exists ? `${process.env.RELEASE_VERSION} already exists on npm; skipping publish.` : `${process.env.RELEASE_VERSION} is not on npm; publishing.`);
+          NODE
+
+      - name: Publish new release to npm
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Retry publishing release to npm
+        if: ${{ github.event_name == 'workflow_dispatch' && steps.npm-version.outputs.publish == 'true' }}
         run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
