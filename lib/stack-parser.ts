@@ -2,17 +2,60 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Matches Node-style stack trace frames:
+export interface StackFrame {
+  function: string | null;
+  file: string;
+  line: number;
+  column: number;
+}
+
+export interface SnippetLine {
+  number: number;
+  text: string;
+  isErrorLine: boolean;
+}
+
+export interface SourceSnippet {
+  file: string;
+  line: number;
+  start: number;
+  end: number;
+  lines: SnippetLine[];
+}
+
+// Matches Node-style stack trace lines:
 //   at Object.<anonymous> (/path/to/file.js:10:5)
 //   at Module._compile (node:internal/modules/cjs/loader:1256:14)
 //   at /path/to/file.js:10:5
 //   at file:///path/to/file.js:10:5
 //   at async Function.run (/path/to/file.js:12:3)
-const FRAME_LINE_RE = /^\s*at\s+(?:async\s+)?(.+)$/;
+//
+// Parsed manually instead of with a single regex: the original pattern
+// (^\s*at\s+(?:async\s+)?(.+)$) has overlapping whitespace quantifiers, which
+// is polynomial on hostile input (CodeQL js/polynomial-redos).
+const LEADING_WHITESPACE_RE = /^\s+/;
 
-function parseFrame(text) {
+function parseStackLine(line: string): StackFrame | null {
+  // Strip the leading indentation.
+  let rest = line.replace(LEADING_WHITESPACE_RE, "");
+  // A frame must start with "at" followed by at least one whitespace char.
+  if (!rest.startsWith("at") || !LEADING_WHITESPACE_RE.test(rest.slice(2))) {
+    return null;
+  }
+  rest = rest.slice(2).replace(LEADING_WHITESPACE_RE, "");
+
+  // Optional "async " prefix (only when "async" is a whole word).
+  if (rest.startsWith("async") && LEADING_WHITESPACE_RE.test(rest.slice(5))) {
+    rest = rest.slice(5).replace(LEADING_WHITESPACE_RE, "");
+  }
+  if (!rest) return null;
+
+  return parseFrame(rest);
+}
+
+function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
-  let fnName = null;
+  let fnName: string | null = null;
 
   // Function frames wrap the location in parentheses: fn (loc). The location
   // itself may contain parens (e.g. "C:\dir (copy)\file.js:1:1"), so match the
@@ -47,20 +90,20 @@ function parseFrame(text) {
   };
 }
 
-function parseStackTrace(errorString) {
+function parseStackTrace(errorString: unknown): StackFrame[] {
   if (!errorString) return [];
-  if (typeof errorString !== "string") errorString = String(errorString);
+  const input =
+    typeof errorString === "string" ? errorString : String(errorString);
 
-  const frames = [];
-  for (const line of errorString.split(/\r?\n/)) {
-    if (!FRAME_LINE_RE.test(line)) continue;
-    const frame = parseFrame(line.replace(FRAME_LINE_RE, "$1"));
+  const frames: StackFrame[] = [];
+  for (const line of input.split(/\r?\n/)) {
+    const frame = parseStackLine(line);
     if (frame) frames.push(frame);
   }
   return frames;
 }
 
-function isInternalFrame(file) {
+function isInternalFrame(file: string): boolean {
   return (
     file.startsWith("node:") ||
     file.startsWith("internal/") ||
@@ -75,7 +118,7 @@ const MAX_SNIPPET_SIZE = 256 * 1024; // 256 KiB
 // Resolve a stack-derived path (which may be attacker-controlled) and confine
 // it to the current working directory. Returns a canonical absolute path or
 // null when the target is not safe to read.
-function resolveSafePath(filepath) {
+function resolveSafePath(filepath: string): string | null {
   let file = filepath;
   if (file.startsWith("file://")) {
     try {
@@ -94,8 +137,8 @@ function resolveSafePath(filepath) {
   }
 
   // Resolve symlinks and reject escapes through them.
-  let real;
-  let realRoot;
+  let real: string;
+  let realRoot: string;
   try {
     real = fs.realpathSync(resolved);
     realRoot = fs.realpathSync(root);
@@ -107,7 +150,7 @@ function resolveSafePath(filepath) {
   }
 
   // Reject non-regular files (directories, devices, sockets, etc.).
-  let stat;
+  let stat: fs.Stats;
   try {
     stat = fs.statSync(real);
   } catch {
@@ -118,14 +161,18 @@ function resolveSafePath(filepath) {
   return real;
 }
 
-function sourceSnippet(filepath, line, radius = 2) {
+function sourceSnippet(
+  filepath: string | null | undefined,
+  line: number,
+  radius = 2
+): SourceSnippet | null {
   if (!filepath || typeof line !== "number" || line < 1) return null;
-  if (isInternalFrame(filepath)) return null;
+  if (typeof filepath !== "string" || isInternalFrame(filepath)) return null;
 
   const file = resolveSafePath(filepath);
   if (!file) return null;
 
-  let content;
+  let content: string;
   try {
     content = fs.readFileSync(file, "utf8");
   } catch {

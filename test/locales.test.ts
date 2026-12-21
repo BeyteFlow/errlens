@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findError } from "../lib/matcher.js";
+import { findError } from "../lib/matcher.ts";
 
 const languages = ["en", "hi", "es", "fr", "de", "zh", "ja", "pt"];
 const testError = "Cannot read properties of undefined";

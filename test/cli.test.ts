@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import pkg from "../package.json" with { type: "json" };
+
+const repoRoot = path.join(import.meta.dirname, "..");
+const cli = path.join(repoRoot, "bin", "index.ts");
+const ANSI_RE = new RegExp("\\u001b\\[[0-9;]*m");
+
+function runCli(args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  });
+}
+
+test("--version prints the package version", () => {
+  const result = runCli(["--version"]);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout.trim(), pkg.version);
+});
+
+test("--help lists the run and analyze commands", () => {
+  const result = runCli(["--help"]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /\brun\b/);
+  assert.match(result.stdout, /\banalyze\b/);
+});
+
+test("analyze --json outputs machine-readable JSON without ANSI codes", () => {
+  const result = runCli([
+    "analyze",
+    "TypeError: Cannot read properties of undefined",
+    "--json",
+  ]);
+  assert.equal(result.status, 1);
+  assert.equal(ANSI_RE.test(result.stdout), false);
+
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.code, 1);
+  assert.ok(payload.count >= 1);
+  assert.equal(
+    payload.matches[0].name,
+    "TypeError: Cannot read properties of undefined"
+  );
+  assert.equal("matchedText" in payload.matches[0], false);
+  assert.deepEqual(payload.locations, []);
+});
+
+test("analyze --json with an unknown language falls back to English", () => {
+  const english = JSON.parse(
+    runCli(["analyze", "is not a function", "--json"]).stdout
+  );
+  const fallback = JSON.parse(
+    runCli(["analyze", "is not a function", "--lang", "xx", "--json"]).stdout
+  );
+  assert.equal(fallback.count, english.count);
+  assert.equal(
+    fallback.matches[0].explanation,
+    english.matches[0].explanation
+  );
+});
+
+test("analyze exits 0 when nothing matches", () => {
+  const result = runCli(["analyze", "totally unknown failure xyz", "--json"]);
+  assert.equal(result.status, 0);
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.code, 0);
+  assert.equal(payload.count, 0);
+  assert.deepEqual(payload.matches, []);
+});
+
+test("analyze renders a themed report", () => {
+  const result = runCli([
+    "analyze",
+    "Cannot read properties of undefined",
+    "--theme",
+    "monokai",
+    "--verbose",
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /ErrLens Analysis/);
+  assert.match(result.stdout, /WHAT:/);
+  assert.match(result.stdout, /FIXES:/);
+  assert.match(result.stdout, /MATCH:/);
+});
+
+test("analyze rejects an unknown theme", () => {
+  const result = runCli(["analyze", "is not a function", "--theme", "nope"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Unknown theme "nope"/);
+});
+
+test("run analyzes a crashing script and preserves the exit code", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-cli-"));
+  try {
+    const crashFile = path.join(tmpDir, "crash.js");
+    fs.writeFileSync(
+      crashFile,
+      "const user = undefined;\nconsole.log(user.name);\n",
+      "utf8"
+    );
+
+    const json = runCli(["run", crashFile, "--json"]);
+    assert.equal(json.status, 1);
+    const payload = JSON.parse(json.stdout);
+    assert.equal(payload.code, 1);
+    assert.ok(payload.count >= 1);
+    assert.equal(
+      payload.matches[0].name,
+      "TypeError: Cannot read properties of undefined"
+    );
+    assert.ok(payload.locations.length >= 1);
+    assert.ok(payload.locations[0].file.endsWith("crash.js"));
+    assert.equal(payload.locations[0].line, 2);
+
+    const pretty = runCli(["run", crashFile]);
+    assert.equal(pretty.status, 1);
+    assert.match(pretty.stdout, /ErrLens Analysis/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("run reports success for a script that exits cleanly", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-cli-"));
+  try {
+    const okFile = path.join(tmpDir, "ok.js");
+    fs.writeFileSync(okFile, "console.log('ok');\n", "utf8");
+
+    const json = runCli(["run", okFile, "--json"]);
+    assert.equal(json.status, 0);
+    const payload = JSON.parse(json.stdout);
+    assert.equal(payload.code, 0);
+    assert.equal(payload.count, 0);
+
+    const pretty = runCli(["run", okFile]);
+    assert.equal(pretty.status, 0);
+    assert.match(pretty.stdout, /Process finished successfully/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -1,3 +1,29 @@
+import type { ColorName, ModifierName } from "chalk";
+
+type ChalkStyle = ColorName | ModifierName;
+
+export interface Theme {
+  label: string;
+  border: ColorName;
+  title: ColorName;
+  id: ColorName;
+  whatLabel: ColorName;
+  whyLabel: ColorName;
+  fixesLabel: ColorName;
+  fixCheck: ColorName;
+  exampleLabel: ColorName;
+  exampleCode: ColorName;
+  headerText: ColorName;
+  successText: ColorName;
+  errorText: ColorName;
+  signalText: ColorName;
+  rawText: ColorName;
+  unknownText: ColorName;
+  infoLabel: ColorName;
+  asyncLabel: ColorName;
+  protectionText: ChalkStyle;
+}
+
 const THEMES = {
   default: {
     label: "default",
@@ -104,22 +130,24 @@ const THEMES = {
     asyncLabel: "magenta",
     protectionText: "gray",
   },
-};
+} satisfies Record<string, Theme>;
 
-const THEME_NAMES = Object.keys(THEMES);
+export type ThemeName = keyof typeof THEMES;
 
-function resolveTheme(name) {
+const THEME_NAMES = Object.keys(THEMES) as ThemeName[];
+
+export function resolveTheme(name?: unknown): Theme {
   if (typeof name !== "string") return THEMES.default;
   const normalized = name.toLowerCase();
   if (Object.prototype.hasOwnProperty.call(THEMES, normalized)) {
-    return THEMES[normalized];
+    return THEMES[normalized as ThemeName];
   }
   return THEMES.default;
 }
 
-function isValidTheme(name) {
+export function isValidTheme(name?: unknown): boolean {
   if (!name) return true;
-  return THEME_NAMES.includes(name.toLowerCase());
+  return typeof name === "string" && THEME_NAMES.includes(name.toLowerCase() as ThemeName);
 }
 
-export { THEMES, THEME_NAMES, resolveTheme, isValidTheme };
+export { THEMES, THEME_NAMES };

@@ -1,8 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findError } from "../lib/matcher.js";
+import { findError } from "../lib/matcher.ts";
 
-const tsErrors = [
+interface TsErrorCase {
+  input: string;
+  expected: string;
+  single?: boolean;
+}
+
+const tsErrors: TsErrorCase[] = [
   { input: "TS2322: Type 'number' is not assignable to type 'string'.", expected: "is not assignable to type" },
   { input: "Property 'name' does not exist on type 'User'.", expected: "does not exist on type" },
   { input: "Argument of type 'number' is not assignable to parameter of type 'string'.", expected: "is not assignable to parameter of type" },
