@@ -1095,9 +1095,9 @@
   {
     "name": "TypeError: x is not async iterable",
     "match": "is not async iterable",
-    "explanation": "You used for await...of or async spread on a value that isn't async iterable.",
-    "why": "The value is a regular array or promise, or an object without Symbol.asyncIterator.",
-    "fixes": ["Use a regular for...of for sync arrays", "Add [Symbol.asyncIterator]() to the custom object", "Await the promise first: for await (const x of await getStream())"],
+    "explanation": "You used for await...of or another async-iteration construct on a value that isn't async iterable.",
+    "why": "The value is a plain object, a promise, or something else without Symbol.asyncIterator or Symbol.iterator. (Regular arrays and other synchronous iterables are valid.)",
+    "fixes": ["Use a regular for...of for arrays and synchronous iterables", "Add [Symbol.asyncIterator]() to the custom object", "Await the promise first, then iterate over its result: for await (const x of await getStream())"],
     "example": "for await (const chunk of stream) { process(chunk); }"
   },
   {

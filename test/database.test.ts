@@ -153,3 +153,12 @@ test("whitespace and casing variations of an error still match", () => {
   const spaced = findError("Error:   EPERM:   operation not permitted", "en");
   assert.equal(spaced.matches[0].match, "EPERM");
 });
+
+test("matchedText preserves unusual Unicode characters that case-fold like ASCII", () => {
+  // U+212A KELVIN SIGN lowercases to "k", so the filter matches "hook"
+  // and the regex needs the `u` flag to recover the original text.
+  const result = findError("Error: Invalid hoo\u212A call", "en");
+  assert.equal(result.count, 1);
+  assert.equal(result.matches[0].match, "Invalid hook call");
+  assert.equal(result.matches[0].matchedText, "Invalid hoo\u212A call");
+});

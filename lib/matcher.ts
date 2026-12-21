@@ -37,7 +37,7 @@ function escapeRegExp(value: string): string {
 // so we can recover the exact matched text (with its original casing/spacing).
 function phraseRegex(phrase: string): RegExp {
   const parts = phrase.trim().split(/\s+/).map(escapeRegExp);
-  return new RegExp(parts.join("\\s+"), "i");
+  return new RegExp(parts.join("\\s+"), "iu");
 }
 
 // Loading the locale file
