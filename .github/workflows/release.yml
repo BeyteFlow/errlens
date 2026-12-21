@@ -17,6 +17,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -37,8 +38,12 @@ jobs:
             exit 1
           fi
 
-          if ! gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' >/dev/null; then
-            echo "No published GitHub release found for $RELEASE_TAG" >&2
+          if ! release_flags="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease)"; then
+            echo "Could not query GitHub release $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if ! jq -e '.isDraft == false and .isPrerelease == false' <<<"$release_flags" >/dev/null; then
+            echo "$RELEASE_TAG must be a published, non-prerelease GitHub release" >&2
             exit 1
           fi
 
@@ -115,11 +120,30 @@ jobs:
           import { appendFileSync } from 'node:fs';
 
           // Fail closed on registry/network errors; only skip when the version is present.
-          const versions = JSON.parse(execFileSync('npm', ['view', 'errlens', 'versions', '--json'], { encoding: 'utf8' }));
-          if (!Array.isArray(versions)) throw new Error('npm returned an invalid versions list');
-          const exists = versions.includes(process.env.RELEASE_VERSION);
-          appendFileSync(process.env.GITHUB_OUTPUT, `publish=${!exists}\n`);
-          console.log(exists ? `${process.env.RELEASE_VERSION} already exists on npm; skipping publish.` : `${process.env.RELEASE_VERSION} is not on npm; publishing.`);
+          const metadata = JSON.parse(execFileSync('npm', ['view', 'errlens', 'versions', 'dist-tags', '--json'], { encoding: 'utf8' }));
+          const versions = metadata.versions;
+          if (!Array.isArray(versions) || versions.length === 0) throw new Error('npm returned an invalid versions list');
+          const releaseVersion = process.env.RELEASE_VERSION;
+          const exists = versions.includes(releaseVersion);
+          const parseCore = (version) => {
+            const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.exec(version);
+            if (!match) throw new Error(`Invalid registry version: ${version}`);
+            return match.slice(1, 4).map((part) => BigInt(part));
+          };
+          const compareCore = (left, right) => {
+            const a = parseCore(left);
+            const b = parseCore(right);
+            for (let i = 0; i < a.length; i++) {
+              if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+            }
+            return 0;
+          };
+          const highest = versions.at(-1);
+          const olderThanPublished = compareCore(releaseVersion, highest) < 0;
+          const [major, minor] = releaseVersion.split('.');
+          const publishTag = olderThanPublished ? `maint-${major}.${minor}` : 'latest';
+          appendFileSync(process.env.GITHUB_OUTPUT, `publish=${!exists}\npublish_tag=${publishTag}\n`);
+          console.log(exists ? `${releaseVersion} already exists on npm; skipping publish.` : `Publishing ${releaseVersion} with dist-tag ${publishTag}.`);
           NODE
 
       - name: Publish new release to npm
@@ -130,6 +154,7 @@ jobs:
 
       - name: Retry publishing release to npm
         if: ${{ github.event_name == 'workflow_dispatch' && steps.npm-version.outputs.publish == 'true' }}
-        run: npm publish --access public
+        run: npm publish --access public --tag "$NPM_DIST_TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_DIST_TAG: ${{ steps.npm-version.outputs.publish_tag }}

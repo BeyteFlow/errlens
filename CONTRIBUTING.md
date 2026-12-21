@@ -124,9 +124,9 @@ git push origin feature/your-feature-name
 
 ## 🚀 Releases
 
-Releases are managed automatically with Release Please. Conventional commits merged to `main` produce a release pull request with the SemVer version bump and generated `CHANGELOG.md`. After a maintainer merges that release PR, CI runs typecheck, tests, build, and the npm audit against the exact release tag before creating the GitHub release and publishing the package to npm. Do not edit the package version or push release tags manually.
+Releases are managed automatically with Release Please. Conventional commits merged to `main` produce a release pull request with the SemVer version bump and generated `CHANGELOG.md`. After a maintainer merges that release PR, the workflow first runs typecheck, tests, build, and the npm audit on `main`; Release Please then creates the GitHub release, and the workflow checks out and repeats those checks against the exact release tag before publishing to npm. A failed tag check can leave a GitHub release without an npm package; fix the source and make a new release rather than moving or editing the tag. Do not edit package versions or push release tags manually.
 
-If npm publication fails after a GitHub release is created, rerun the `Release` workflow with **Actions → Run workflow**, providing the existing release tag (for example `v1.2.0`). The workflow verifies the tag, repeats all checks, and skips publication if that version is already on npm.
+If npm publication fails after tag checks pass, rerun the `Release` workflow with **Actions → Run workflow**, providing the existing release tag (for example `v1.2.0`). The workflow verifies the tag, repeats all checks, and skips publication if that version is already on npm. If the retry is older than the highest published version, it uses a `maint-<major>.<minor>` dist-tag so `latest` is not moved backward.
 
 ---
 
