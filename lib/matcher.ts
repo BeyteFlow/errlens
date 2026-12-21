@@ -2,8 +2,30 @@ import database from "./database.json" with { type: "json" };
 import fs from "node:fs";
 import path from "node:path";
 
+export interface ErrorEntry {
+  name: string;
+  match: string;
+  explanation: string;
+  why: string;
+  fixes: string[];
+  example: string;
+}
+
+export interface MatchedError extends ErrorEntry {
+  matchedText: string;
+}
+
+export interface FindResult {
+  count: number;
+  matches: MatchedError[];
+}
+
+type Locale = Record<string, string>;
+
+const entries = database as ErrorEntry[];
+
 // Loading the locale file
-function loadLocale(lang = "en") {
+function loadLocale(lang: unknown = "en"): Locale {
   const localesDir = path.resolve(import.meta.dirname, "../locales");
   const normalizedLang =
     typeof lang === "string" && /^[a-zA-Z0-9_-]+$/.test(lang)
@@ -18,20 +40,24 @@ function loadLocale(lang = "en") {
       : fallback;
 
   try {
-    return JSON.parse(fs.readFileSync(safeFilepath, "utf8"));
+    return JSON.parse(fs.readFileSync(safeFilepath, "utf8")) as Locale;
   } catch (primaryError) {
     try {
-      return JSON.parse(fs.readFileSync(fallback, "utf8"));
+      return JSON.parse(fs.readFileSync(fallback, "utf8")) as Locale;
     } catch (fallbackError) {
+      const primaryMessage =
+        primaryError instanceof Error ? primaryError.message : String(primaryError);
+      const fallbackMessage =
+        fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
       throw new Error(
-        `Failed to load locale "${normalizedLang}" at "${safeFilepath}" and fallback "${fallback}". Primary error: ${primaryError.message}. Fallback error: ${fallbackError.message}`
+        `Failed to load locale "${normalizedLang}" at "${safeFilepath}" and fallback "${fallback}". Primary error: ${primaryMessage}. Fallback error: ${fallbackMessage}`
       );
     }
   }
 }
 
 // Translate every entry using the loaded locale
-function translateEntry(entry, locale) {
+function translateEntry(entry: ErrorEntry, locale: Locale): ErrorEntry {
   const key = entry.match;
   return {
     ...entry,
@@ -43,18 +69,18 @@ function translateEntry(entry, locale) {
   };
 }
 
-function findError(input, lang = "en") {
+function findError(input: unknown, lang: unknown = "en"): FindResult {
   if (!input) return { count: 0, matches: [] };
 
-  if (typeof input !== "string") input = String(input);
+  const text = typeof input === "string" ? input : String(input);
 
   // 1. Normalize the input (Lowercase and remove extra whitespace)
-  const lowerInput = input.toLowerCase();
+  const lowerInput = text.toLowerCase();
 
   const locale = loadLocale(lang);
 
   // 2. Filter the database
-  const foundMatches = database.filter((entry) => {
+  const foundMatches = entries.filter((entry) => {
     const matchPhrase = entry.match.toLowerCase();
 
     // STRICT CHECK: The phrase must exist in the error log
@@ -68,8 +94,8 @@ function findError(input, lang = "en") {
 
   // 4. DEDUPLICATION
   // Ensure we don't show the same category twice
-  const uniqueMatches = [];
-  const seenNames = new Set();
+  const uniqueMatches: MatchedError[] = [];
+  const seenNames = new Set<string>();
 
   for (const match of foundMatches) {
     if (!seenNames.has(match.name)) {
@@ -77,10 +103,10 @@ function findError(input, lang = "en") {
 
       // Extract the exact case-preserved substring from the input
       const idx = lowerInput.indexOf(match.match.toLowerCase());
-      translated.matchedText =
-        idx >= 0 ? input.slice(idx, idx + match.match.length) : match.match;
+      const matchedText =
+        idx >= 0 ? text.slice(idx, idx + match.match.length) : match.match;
 
-      uniqueMatches.push(translated);
+      uniqueMatches.push({ ...translated, matchedText });
       seenNames.add(match.name);
     }
   }

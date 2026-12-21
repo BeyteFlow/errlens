@@ -1,11 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
+import database from "../lib/database.json" with { type: "json" };
 
-const db = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, "../lib/database.json"), "utf8")
-);
+interface ErrorEntry {
+  match: string;
+  explanation: string;
+  why: string;
+  fixes?: string[];
+}
 
-const en = {};
+const db = database as ErrorEntry[];
+const en: Record<string, string> = {};
 
 for (const entry of db) {
   const key = entry.match;

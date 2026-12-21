@@ -3,15 +3,21 @@
   "version": "1.1.0",
   "description": "Professional CLI tool that explains JavaScript and Node.js errors in plain English with actionable fixes directly in your terminal.",
   "type": "module",
-  "main": "./bin/index.js",
+  "main": "./dist/bin/index.js",
   "bin": {
-    "errlens": "bin/index.js"
+    "errlens": "dist/bin/index.js"
   },
   "exports": {
-    ".": "./bin/index.js",
-    "./injector": "./lib/injector.js",
-    "./auto": "./lib/auto.js",
-    "./lib/*": "./lib/*",
+    ".": "./dist/bin/index.js",
+    "./injector": "./dist/lib/injector.js",
+    "./auto": "./dist/lib/auto.js",
+    "./lib/matcher": "./dist/lib/matcher.js",
+    "./lib/formatter": "./dist/lib/formatter.js",
+    "./lib/stack-parser": "./dist/lib/stack-parser.js",
+    "./lib/themes": "./dist/lib/themes.js",
+    "./lib/auto": "./dist/lib/auto.js",
+    "./lib/injector": "./dist/lib/injector.js",
+    "./lib/*": "./dist/lib/*",
     "./package.json": "./package.json"
   },
   "author": "BeyteFlow (https://github.com/BeyteFlow)",
@@ -31,17 +37,18 @@
     "error-handler"
   ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   },
   "files": [
-    "bin/",
-    "lib/",
-    "locales/",
+    "dist/",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.cpSync('locales','dist/locales',{recursive:true})\"",
+    "prepack": "npm run build"
   },
   "repository": {
     "type": "git",
@@ -63,5 +70,9 @@
   },
   "directories": {
     "lib": "lib"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   }
 }

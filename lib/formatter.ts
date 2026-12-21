@@ -1,15 +1,25 @@
 import chalk from "chalk";
 import boxen from "boxen";
-import { resolveTheme } from "./themes.js";
-import { sourceSnippet, isInternalFrame } from "./stack-parser.js";
+import { resolveTheme } from "./themes.ts";
+import type { Theme } from "./themes.ts";
+import { sourceSnippet, isInternalFrame } from "./stack-parser.ts";
+import type { SourceSnippet, StackFrame } from "./stack-parser.ts";
+import type { MatchedError } from "./matcher.ts";
 
-function formatLocation(location) {
+export interface FormatOptions {
+  theme?: string;
+  verbose?: boolean;
+  locations?: StackFrame[];
+  context?: boolean;
+}
+
+function formatLocation(location: StackFrame): string {
   const fn = location.function ? `${location.function} (` : "";
   const close = location.function ? ")" : "";
   return `${fn}${location.file}:${location.line}:${location.column}${close}`;
 }
 
-function formatSnippet(snippet, theme) {
+function formatSnippet(snippet: SourceSnippet | null, theme: Theme): string | null {
   if (!snippet) return null;
 
   const lines = snippet.lines
@@ -29,7 +39,7 @@ function formatSnippet(snippet, theme) {
   )}:${snippet.line}\n${lines}`;
 }
 
-function formatError(error, options = {}) {
+function formatError(error: MatchedError, options: FormatOptions = {}): string {
   const theme = resolveTheme(options.theme);
   const verbose = Boolean(options.verbose);
   const locations = Array.isArray(options.locations) ? options.locations : [];

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findError } from "../lib/matcher.js";
+import { findError } from "../lib/matcher.ts";
 
 test("empty input returns no matches", () => {
   assert.deepEqual(findError(""), { count: 0, matches: [] });

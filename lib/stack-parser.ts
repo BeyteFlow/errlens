@@ -2,6 +2,27 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+export interface StackFrame {
+  function: string | null;
+  file: string;
+  line: number;
+  column: number;
+}
+
+export interface SnippetLine {
+  number: number;
+  text: string;
+  isErrorLine: boolean;
+}
+
+export interface SourceSnippet {
+  file: string;
+  line: number;
+  start: number;
+  end: number;
+  lines: SnippetLine[];
+}
+
 // Matches Node-style stack trace frames:
 //   at Object.<anonymous> (/path/to/file.js:10:5)
 //   at Module._compile (node:internal/modules/cjs/loader:1256:14)
@@ -10,9 +31,9 @@ import { fileURLToPath } from "node:url";
 //   at async Function.run (/path/to/file.js:12:3)
 const FRAME_LINE_RE = /^\s*at\s+(?:async\s+)?(.+)$/;
 
-function parseFrame(text) {
+function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
-  let fnName = null;
+  let fnName: string | null = null;
 
   // Function frames wrap the location in parentheses: fn (loc). The location
   // itself may contain parens (e.g. "C:\dir (copy)\file.js:1:1"), so match the
@@ -47,12 +68,13 @@ function parseFrame(text) {
   };
 }
 
-function parseStackTrace(errorString) {
+function parseStackTrace(errorString: unknown): StackFrame[] {
   if (!errorString) return [];
-  if (typeof errorString !== "string") errorString = String(errorString);
+  const input =
+    typeof errorString === "string" ? errorString : String(errorString);
 
-  const frames = [];
-  for (const line of errorString.split(/\r?\n/)) {
+  const frames: StackFrame[] = [];
+  for (const line of input.split(/\r?\n/)) {
     if (!FRAME_LINE_RE.test(line)) continue;
     const frame = parseFrame(line.replace(FRAME_LINE_RE, "$1"));
     if (frame) frames.push(frame);
@@ -60,7 +82,7 @@ function parseStackTrace(errorString) {
   return frames;
 }
 
-function isInternalFrame(file) {
+function isInternalFrame(file: string): boolean {
   return (
     file.startsWith("node:") ||
     file.startsWith("internal/") ||
@@ -75,7 +97,7 @@ const MAX_SNIPPET_SIZE = 256 * 1024; // 256 KiB
 // Resolve a stack-derived path (which may be attacker-controlled) and confine
 // it to the current working directory. Returns a canonical absolute path or
 // null when the target is not safe to read.
-function resolveSafePath(filepath) {
+function resolveSafePath(filepath: string): string | null {
   let file = filepath;
   if (file.startsWith("file://")) {
     try {
@@ -94,8 +116,8 @@ function resolveSafePath(filepath) {
   }
 
   // Resolve symlinks and reject escapes through them.
-  let real;
-  let realRoot;
+  let real: string;
+  let realRoot: string;
   try {
     real = fs.realpathSync(resolved);
     realRoot = fs.realpathSync(root);
@@ -107,7 +129,7 @@ function resolveSafePath(filepath) {
   }
 
   // Reject non-regular files (directories, devices, sockets, etc.).
-  let stat;
+  let stat: fs.Stats;
   try {
     stat = fs.statSync(real);
   } catch {
@@ -118,14 +140,18 @@ function resolveSafePath(filepath) {
   return real;
 }
 
-function sourceSnippet(filepath, line, radius = 2) {
+function sourceSnippet(
+  filepath: string | null | undefined,
+  line: number,
+  radius = 2
+): SourceSnippet | null {
   if (!filepath || typeof line !== "number" || line < 1) return null;
-  if (isInternalFrame(filepath)) return null;
+  if (typeof filepath !== "string" || isInternalFrame(filepath)) return null;
 
   const file = resolveSafePath(filepath);
   if (!file) return null;
 
-  let content;
+  let content: string;
   try {
     content = fs.readFileSync(file, "utf8");
   } catch {

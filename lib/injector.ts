@@ -1,16 +1,17 @@
-import { findError } from "./matcher.js";
-import { formatError } from "./formatter.js";
-import { resolveTheme } from "./themes.js";
+import { findError } from "./matcher.ts";
+import { formatError } from "./formatter.ts";
+import { resolveTheme } from "./themes.ts";
 import chalk from "chalk";
 
 const themeName = process.env.ERRLENS_THEME || "default";
 const verbose = process.env.ERRLENS_VERBOSE === "1";
 const theme = resolveTheme(themeName);
 
-function safeStringify(value) {
+function safeStringify(value: unknown): string {
   try {
     if (value !== null && typeof value === "object") {
-      return value.stack || value.message || String(value);
+      const record = value as { stack?: string; message?: string };
+      return record.stack || record.message || String(value);
     }
     return String(value ?? "unknown error");
   } catch {

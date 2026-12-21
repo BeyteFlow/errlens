@@ -5,10 +5,11 @@ import { spawn, execSync } from "node:child_process";
 import path from "node:path";
 import chalk from "chalk";
 import ora from "ora";
-import { findError } from "../lib/matcher.js";
-import { formatError } from "../lib/formatter.js";
-import { parseStackTrace } from "../lib/stack-parser.js";
-import { THEME_NAMES, isValidTheme, resolveTheme } from "../lib/themes.js";
+import { findError } from "../lib/matcher.ts";
+import type { MatchedError } from "../lib/matcher.ts";
+import { formatError } from "../lib/formatter.ts";
+import { parseStackTrace } from "../lib/stack-parser.ts";
+import { THEME_NAMES, isValidTheme, resolveTheme } from "../lib/themes.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const { version } = pkg;
@@ -27,8 +28,12 @@ program
   .option("--verbose", "Show extra diagnostic info for each match")
   .option("--context", "Show source snippet for the error location");
 
+interface AnalyzeOptions {
+  lang: string;
+}
+
 // ----------------- HELPERS -----------------
-function validateTheme(name) {
+function validateTheme(name: string): void {
   if (name && !isValidTheme(name)) {
     console.error(
       `Unknown theme "${name}". Available: ${THEME_NAMES.join(", ")}`
@@ -37,15 +42,15 @@ function validateTheme(name) {
   }
 }
 
-function sanitizeMatches(matches) {
+function sanitizeMatches(matches: MatchedError[]) {
   return matches.map(({ matchedText, ...rest }) => rest);
 }
 
-function isTsFile(filePath) {
+function isTsFile(filePath: string): boolean {
   return /\.m?ts$/.test(filePath);
 }
 
-function hasTsNode() {
+function hasTsNode(): boolean {
   try {
     execSync("npx ts-node --version", { stdio: "ignore" });
     return true;
@@ -54,7 +59,7 @@ function hasTsNode() {
   }
 }
 
-function hasTsx() {
+function hasTsx(): boolean {
   try {
     execSync("npx tsx --version", { stdio: "ignore" });
     return true;
@@ -63,7 +68,7 @@ function hasTsx() {
   }
 }
 
-function resolveTsRunner() {
+function resolveTsRunner(): "tsx" | "ts-node" | null {
   if (hasTsx()) return "tsx";
   if (hasTsNode()) return "ts-node";
   return null;
@@ -74,9 +79,9 @@ program
   .command("run <file>")
   .description("Run a Javascript/TypeScript file and analyze crashes")
   .option("--lang <code>", "output language (e.g. hi, es, fr)", "en")
-  .action(async (file, options) => {
+  .action(async (file: string, options: AnalyzeOptions) => {
     const isJson = Boolean(program.opts().json);
-    const themeName = program.opts().theme;
+    const themeName: string = program.opts().theme;
     const verbose = Boolean(program.opts().verbose);
 
     validateTheme(themeName);
@@ -111,7 +116,8 @@ program
     const isTs = isTsFile(filePath);
     const runner = isTs ? resolveTsRunner() : null;
     const execCmd = isTs ? "npx" : process.execPath;
-    const execArgs = isTs ? ["--no-install", runner, filePath] : [filePath];
+    const execArgs: string[] =
+      isTs && runner ? ["--no-install", runner, filePath] : [filePath];
 
     const child = spawn(execCmd, execArgs, {
       stdio: ["inherit", "pipe", "pipe"],
@@ -120,15 +126,15 @@ program
 
     let errorOutput = "";
 
-    child.stdout.on("data", (data) => {
+    child.stdout?.on("data", (data: Buffer) => {
       if (!isJson) {
-        spinner.stop();
+        spinner?.stop();
         process.stdout.write(data);
-        spinner.start();
+        spinner?.start();
       }
     });
 
-    child.stderr.on("data", (data) => {
+    child.stderr?.on("data", (data: Buffer) => {
       errorOutput += data.toString();
       if (!isJson) {
         process.stderr.write(data);
@@ -213,9 +219,9 @@ program
   .command("analyze <errorString>")
   .description("Analyze a specific error string")
   .option("--lang <code>", "output language (e.g. hi, es, fr)", "en")
-  .action(async (errorString, options) => {
+  .action(async (errorString: string, options: AnalyzeOptions) => {
     const isJson = Boolean(program.opts().json);
-    const themeName = program.opts().theme;
+    const themeName: string = program.opts().theme;
     const verbose = Boolean(program.opts().verbose);
 
     validateTheme(themeName);
@@ -254,7 +260,7 @@ program
   });
 
 // ----------------- PARSE -----------------
-program.parseAsync(process.argv).catch((err) => {
-  console.error(err.message || err);
+program.parseAsync(process.argv).catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });

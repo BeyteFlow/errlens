@@ -8,7 +8,7 @@ import {
   parseStackTrace,
   parseFrame,
   sourceSnippet,
-} from "../lib/stack-parser.js";
+} from "../lib/stack-parser.ts";
 
 const multiLineStack = `TypeError: Cannot read properties of undefined (reading 'foo')
     at readFoo (/home/user/app/src/index.js:12:5)
@@ -93,10 +93,12 @@ test("source snippets, bounds and safety checks", () => {
     assert.equal(snippet.lines[2].number, 3);
 
     const snippetTop = sourceSnippet(tmpFile, 1, 2);
+    assert.ok(snippetTop !== null);
     assert.equal(snippetTop.start, 1);
     assert.equal(snippetTop.lines.length, 3);
 
     const snippetBottom = sourceSnippet(tmpFile, 5, 2);
+    assert.ok(snippetBottom !== null);
     assert.equal(snippetBottom.end, 5);
     assert.equal(snippetBottom.lines.length, 3);
 
