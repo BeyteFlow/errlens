@@ -1,6 +1,6 @@
 {
   "name": "errlens",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Professional CLI tool that explains JavaScript and Node.js errors in plain English with actionable fixes directly in your terminal.",
   "type": "module",
   "main": "./dist/bin/index.js",
