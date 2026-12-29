@@ -126,6 +126,38 @@ test("run analyzes a crashing script and preserves the exit code", () => {
   }
 });
 
+test("run preserves UTF-8 stack paths split across stderr chunks", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-utf8-"));
+  try {
+    const file = path.join(tmpDir, "split-stderr.mjs");
+    fs.writeFileSync(
+      file,
+      [
+        'process.stderr.write("TypeError: Cannot read properties of undefined\\n    at fn (/tmp/caf");',
+        'process.stderr.write(Buffer.from([0xc3]));',
+        'setTimeout(() => {',
+        '  process.stderr.write(Buffer.from([0xa9]));',
+        '  process.stderr.write(".js:2:3)\\n");',
+        '  process.exitCode = 1;',
+        '}, 250);',
+      ].join("\n"),
+      "utf8"
+    );
+    const result = runCli(["run", file, "--json"]);
+    assert.equal(result.status, 1);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.count, 1);
+    assert.deepEqual(payload.locations[0], {
+      function: "fn",
+      file: "/tmp/café.js",
+      line: 2,
+      column: 3,
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test("run reports success for a script that exits cleanly", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-cli-"));
   try {

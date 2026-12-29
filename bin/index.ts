@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import { spawn, execSync } from "node:child_process";
 import path from "node:path";
+import { createStderrCollector } from "./stderr.ts";
 import chalk from "chalk";
 import ora from "ora";
 import { findError } from "../lib/matcher.ts";
@@ -124,7 +125,7 @@ program
       shell: isTs && process.platform === "win32",
     });
 
-    let errorOutput = "";
+    const stderr = createStderrCollector();
 
     child.stdout?.on("data", (data: Buffer) => {
       if (!isJson) {
@@ -135,13 +136,14 @@ program
     });
 
     child.stderr?.on("data", (data: Buffer) => {
-      errorOutput += data.toString();
+      stderr.write(data);
       if (!isJson) {
         process.stderr.write(data);
       }
     });
 
     child.on("close", (code, signal) => {
+      const errorOutput = stderr.end();
       if (!isJson && spinner) {
         spinner.stop();
       }
