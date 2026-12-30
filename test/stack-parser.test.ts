@@ -90,6 +90,34 @@ test("preserves balanced wrappers and relative paths", () => {
   ]);
 });
 
+test("preserves path-like parentheses in function labels", () => {
+  for (const fn of ["foo (/bar)", "foo (/bar) suffix", "foo (/bar) (alias)"]) {
+    for (const file of [
+      "/app/crash.cjs",
+      "/app/project (backup/crash.cjs",
+      "/app/project backup)/crash.cjs",
+      "/app/project (/archive)/crash.cjs",
+      "C:\\Users\\Dell\\project (backup\\crash.cjs",
+      "file:///app/project%20backup)/crash.mjs",
+    ]) {
+      assert.deepEqual(parseStackTrace(`    at ${fn} (${file}:1:70)`), [
+        { function: fn, file, line: 1, column: 70 },
+      ]);
+    }
+  }
+
+  for (const file of [
+    "/app/project (/archive)/crash.cjs",
+    "/app/project (/archive/crash.cjs",
+    "/app/project backup)/another (/archive)/crash.cjs",
+    "/app/project backup) (archive/crash.cjs",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at foo (${file}:1:70)`), [
+      { function: "foo", file, line: 1, column: 70 },
+    ]);
+  }
+});
+
 test("returns [] for empty input and non-frames", () => {
   assert.deepEqual(parseStackTrace(""), []);
   assert.deepEqual(parseStackTrace("TypeError: nothing here"), []);

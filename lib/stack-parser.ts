@@ -58,21 +58,42 @@ function parseFrame(text: string): StackFrame | null {
   let fnName: string | null = null;
 
   // Function frames wrap the location in parentheses: fn (loc). Real Node
-  // paths may contain even unbalanced parentheses. When the first separator
-  // introduces an absolute path or a Node/file URL, it is not necessary to
-  // interpret any further parentheses within the location.
+  // paths may contain even unbalanced parentheses, and computed function
+  // names can have their own path-like groups (e.g. foo (/bar) (/app.js:1:2)).
   if (rest.endsWith(")")) {
-    const firstSeparator = rest.indexOf(" (");
-    const candidate =
-      firstSeparator > 0 ? rest.slice(firstSeparator + 2, -1).trim() : "";
-    if (
-      path.posix.isAbsolute(candidate) ||
-      path.win32.isAbsolute(candidate) ||
-      candidate.startsWith("file://") ||
-      candidate.startsWith("node:")
-    ) {
-      fnName = rest.slice(0, firstSeparator).trim();
-      rest = candidate;
+    let separator = rest.indexOf(" (");
+    let locationSeparator = -1;
+    while (separator > 0) {
+      const candidate = rest.slice(separator + 2).trimStart();
+      if (
+        path.posix.isAbsolute(candidate) ||
+        path.win32.isAbsolute(candidate) ||
+        candidate.startsWith("file://") ||
+        candidate.startsWith("node:")
+      ) {
+        locationSeparator = separator;
+      }
+
+      // Skip completed label groups before a later wrapper; do not treat
+      // nested parentheses inside a location as another separator.
+      let depth = 1;
+      let end = separator + 2;
+      for (; end < rest.length && depth > 0; end++) {
+        if (rest[end] === "(") depth++;
+        else if (rest[end] === ")") depth--;
+      }
+      if (depth !== 0 || end === rest.length) break;
+
+      const next = rest.indexOf(" (", end);
+      // A slash between groups suggests a continued path after an unmatched
+      // closing parenthesis, not a function label. Keep that path opaque.
+      if (next < 0 || /[\\/]/.test(rest.slice(end, next))) break;
+      separator = next;
+    }
+
+    if (locationSeparator > 0) {
+      fnName = rest.slice(0, locationSeparator).trim();
+      rest = rest.slice(locationSeparator + 2, -1).trim();
     } else {
       // Retain balanced-wrapper parsing for other formats, including relative
       // paths and function labels containing parentheses.

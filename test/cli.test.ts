@@ -159,6 +159,39 @@ for (const folder of ["project (backup", "project backup)"]) {
   });
 }
 
+test("run retains a computed method with a path-like label and real source context", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-method-"));
+  try {
+    for (const folder of ["plain", "project (backup", "project backup)", "project (/archive)"]) {
+      const crashFolder = path.join(tmpDir, folder);
+      fs.mkdirSync(crashFolder, { recursive: true });
+      const crashFile = path.join(crashFolder, "crash.cjs");
+      const method = "foo (/bar)";
+      fs.writeFileSync(
+        crashFile,
+        'const obj = { ["foo (/bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (/bar)"]();\n',
+        "utf8"
+      );
+
+      const json = runCli(["run", crashFile, "--json"]);
+      assert.equal(json.status, 1);
+      assert.deepEqual(JSON.parse(json.stdout).locations[0], {
+        function: method,
+        file: crashFile,
+        line: 3,
+        column: 15,
+      });
+
+      const pretty = runCli(["run", crashFile, "--context"]);
+      assert.equal(pretty.status, 1);
+      assert.match(pretty.stdout, /CONTEXT:/);
+      assert.match(pretty.stdout, /return user\.name;/);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test("run preserves UTF-8 stack paths split across stderr chunks", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-utf8-"));
   try {
