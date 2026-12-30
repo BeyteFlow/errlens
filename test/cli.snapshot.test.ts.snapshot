@@ -1,0 +1,53 @@
+exports[`analyze: ReferenceError: total is not defined 1`] = `
+
+🚀 ErrLens Analysis (1 Issue(s)):
+
+╭ 🔍 ErrLens Analysis ─────────────────────────────────────────────────────────╮
+│                                                                              │
+│                                                                              │
+│   ID: ReferenceError: x is not defined                                       │
+│                                                                              │
+│   🔍 WHAT: You're using a variable that hasn't been declared.                │
+│                                                                              │
+│   💥 WHY: Typo in the name or the variable is scoped inside another          │
+│   function.                                                                  │
+│                                                                              │
+│   ✅ FIXES:                                                                  │
+│     ✔ Check for typos                                                        │
+│     ✔ Declare with const/let                                                 │
+│                                                                              │
+│   📘 EXAMPLE:                                                                │
+│   const myVar = 10;                                                          │
+│   console.log(myVar);                                                        │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+
+`;
+
+exports[`analyze: TypeError: Cannot read properties of undefined 1`] = `
+
+🚀 ErrLens Analysis (1 Issue(s)):
+
+╭ 🔍 ErrLens Analysis ─────────────────────────────────────────────────────────╮
+│                                                                              │
+│                                                                              │
+│   ID: TypeError: Cannot read properties of undefined                         │
+│                                                                              │
+│   🔍 WHAT: You are trying to access a property on a variable that is         │
+│   currently empty.                                                           │
+│                                                                              │
+│   💥 WHY: The variable wasn't initialized, or an API call hasn't finished    │
+│   yet.                                                                       │
+│                                                                              │
+│   ✅ FIXES:                                                                  │
+│     ✔ Use optional chaining: user?.name                                      │
+│     ✔ Set a default value: data || []                                        │
+│                                                                              │
+│   📘 EXAMPLE:                                                                │
+│   const name = user?.name || 'Guest';                                        │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+
+`;
