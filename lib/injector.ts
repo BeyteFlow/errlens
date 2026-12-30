@@ -1,5 +1,6 @@
 import { findError } from "./matcher.ts";
 import { formatError } from "./formatter.ts";
+import { parseStackTrace } from "./stack-parser.ts";
 import { resolveTheme } from "./themes.ts";
 import chalk from "chalk";
 
@@ -22,6 +23,7 @@ function safeStringify(value: unknown): string {
 process.on("uncaughtException", (err) => {
   const errStr = safeStringify(err);
   const { count, matches } = findError(errStr);
+  const locations = parseStackTrace(errStr);
 
   if (count > 0) {
     console.log(
@@ -30,7 +32,7 @@ process.on("uncaughtException", (err) => {
       )
     );
     matches.forEach((match) =>
-      console.log(formatError(match, { theme: themeName, verbose }))
+      console.log(formatError(match, { theme: themeName, verbose, locations }))
     );
   } else {
     console.error(chalk[theme.errorText].bold("\n--- Raw System Error ---"));
@@ -43,6 +45,7 @@ process.on("uncaughtException", (err) => {
 process.on("unhandledRejection", (reason) => {
   const reasonStr = safeStringify(reason);
   const { count, matches } = findError(reasonStr);
+  const locations = parseStackTrace(reasonStr);
 
   if (count > 0) {
     console.log(
@@ -51,7 +54,7 @@ process.on("unhandledRejection", (reason) => {
       )
     );
     matches.forEach((match) =>
-      console.log(formatError(match, { theme: themeName, verbose }))
+      console.log(formatError(match, { theme: themeName, verbose, locations }))
     );
   } else {
     console.error(
