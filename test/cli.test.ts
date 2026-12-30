@@ -126,6 +126,39 @@ test("run analyzes a crashing script and preserves the exit code", () => {
   }
 });
 
+for (const folder of ["project (backup", "project backup)"]) {
+  test(`run retains real crashing frames and context from ${folder}`, () => {
+    const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-paren-"));
+    try {
+      const crashFolder = path.join(tmpDir, folder);
+      fs.mkdirSync(crashFolder);
+      const crashFile = path.join(crashFolder, "crash.cjs");
+      fs.writeFileSync(
+        crashFile,
+        "function crash() {\n  const user = undefined;\n  return user.name;\n}\ncrash();\n",
+        "utf8"
+      );
+
+      const json = runCli(["run", crashFile, "--json"]);
+      assert.equal(json.status, 1);
+      const payload = JSON.parse(json.stdout);
+      assert.deepEqual(payload.locations[0], {
+        function: "crash",
+        file: crashFile,
+        line: 3,
+        column: 15,
+      });
+
+      const pretty = runCli(["run", crashFile, "--context"]);
+      assert.equal(pretty.status, 1);
+      assert.match(pretty.stdout, /CONTEXT:/);
+      assert.match(pretty.stdout, /return user\.name;/);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+}
+
 test("run preserves UTF-8 stack paths split across stderr chunks", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-utf8-"));
   try {

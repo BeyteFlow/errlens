@@ -58,6 +58,38 @@ test("parses frames without function name, async frames, parens and file URLs", 
   assert.equal(urlFrames[0].file, "file:///home/user/app/dist/main.js");
 });
 
+test("preserves absolute stack paths containing unmatched parentheses", () => {
+  for (const file of [
+    "/home/user/project (backup/app.js",
+    "/home/user/project backup)/app.js",
+    "C:\\Users\\Dell\\project (backup\\app.js",
+    "C:\\Users\\Dell\\project backup)\\app.js",
+    "file:///home/user/project%20(backup/app.mjs",
+    "file:///home/user/project%20backup)/app.mjs",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at readFoo (${file}:12:5)`), [
+      { function: "readFoo", file, line: 12, column: 5 },
+    ]);
+  }
+});
+
+test("preserves balanced wrappers and relative paths", () => {
+  assert.deepEqual(
+    parseStackTrace("    at readFoo (alias) (src/project (backup)/app.js:12:5)"),
+    [
+      {
+        function: "readFoo (alias)",
+        file: "src/project (backup)/app.js",
+        line: 12,
+        column: 5,
+      },
+    ]
+  );
+  assert.deepEqual(parseStackTrace("    at readFoo ( /home/user/app.js:1:2 )"), [
+    { function: "readFoo", file: "/home/user/app.js", line: 1, column: 2 },
+  ]);
+});
+
 test("returns [] for empty input and non-frames", () => {
   assert.deepEqual(parseStackTrace(""), []);
   assert.deepEqual(parseStackTrace("TypeError: nothing here"), []);

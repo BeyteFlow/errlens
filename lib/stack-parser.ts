@@ -57,21 +57,36 @@ function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
   let fnName: string | null = null;
 
-  // Function frames wrap the location in parentheses: fn (loc). The location
-  // itself may contain parens (e.g. "C:\dir (copy)\file.js:1:1"), so match the
-  // opening paren that corresponds to the final closing paren instead of using
-  // a naive lastIndexOf(" (").
+  // Function frames wrap the location in parentheses: fn (loc). Real Node
+  // paths may contain even unbalanced parentheses. When the first separator
+  // introduces an absolute path or a Node/file URL, it is not necessary to
+  // interpret any further parentheses within the location.
   if (rest.endsWith(")")) {
-    let depth = 0;
-    for (let i = rest.length - 1; i >= 0; i--) {
-      const ch = rest[i];
-      if (ch === ")") depth++;
-      else if (ch === "(") {
-        depth--;
-        if (depth === 0) {
-          fnName = rest.slice(0, i).trim();
-          rest = rest.slice(i + 1, -1).trim();
-          break;
+    const firstSeparator = rest.indexOf(" (");
+    const candidate =
+      firstSeparator > 0 ? rest.slice(firstSeparator + 2, -1).trim() : "";
+    if (
+      path.posix.isAbsolute(candidate) ||
+      path.win32.isAbsolute(candidate) ||
+      candidate.startsWith("file://") ||
+      candidate.startsWith("node:")
+    ) {
+      fnName = rest.slice(0, firstSeparator).trim();
+      rest = candidate;
+    } else {
+      // Retain balanced-wrapper parsing for other formats, including relative
+      // paths and function labels containing parentheses.
+      let depth = 0;
+      for (let i = rest.length - 1; i >= 0; i--) {
+        const ch = rest[i];
+        if (ch === ")") depth++;
+        else if (ch === "(") {
+          depth--;
+          if (depth === 0) {
+            fnName = rest.slice(0, i).trim();
+            rest = rest.slice(i + 1, -1).trim();
+            break;
+          }
         }
       }
     }
