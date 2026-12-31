@@ -90,8 +90,42 @@ test("preserves balanced wrappers and relative paths", () => {
   ]);
 });
 
-test("preserves path-like parentheses in function labels", () => {
-  for (const fn of ["foo (/bar)", "foo (/bar) suffix", "foo (/bar) (alias)"]) {
+test("keeps ambiguous path-like groups raw instead of guessing their separator", () => {
+  // Both readings of these lines are valid: a path containing ") (/" or
+  // a computed label ending in a path-like group. The same rule applies
+  // even when a suffix looks like a balanced wrapper.
+  for (const raw of [
+    "crash (/app/project backup) (/archive)/crash.cjs:3:15)",
+    "foo (/bar) (/app/project backup)/crash.cjs:1:70)",
+    "foo (/bar) (/app/crash.cjs:1:70)",
+    "foo (/bar) suffix (/app/project (backup/crash.cjs:1:70)",
+    "foo (/bar) (alias) (C:\\Users\\Dell\\project (backup\\crash.cjs:1:70)",
+    "foo (/bar) (file:///app/project%20backup)/crash.mjs:1:70)",
+  ]) {
+    const line = raw.startsWith("crash") ? 3 : 1;
+    const column = raw.startsWith("crash") ? 15 : 70;
+    assert.deepEqual(parseFrame(raw), { function: null, file: "", line, column, raw });
+    assert.deepEqual(parseStackTrace(`    at ${raw}\n    at next (/app/next.cjs:2:3)`), [
+      { function: null, file: "", line, column, raw },
+      { function: "next", file: "/app/next.cjs", line: 2, column: 3 },
+    ]);
+  }
+});
+
+test("preserves async text in an ambiguous raw frame", () => {
+  assert.deepEqual(parseStackTrace("    at async foo (/bar) (/app.js:1:2)"), [
+    {
+      function: null,
+      file: "",
+      line: 1,
+      column: 2,
+      raw: "async foo (/bar) (/app.js:1:2)",
+    },
+  ]);
+});
+
+test("preserves unambiguous parenthesized labels and locations", () => {
+  for (const fn of ["foo (bar)", "foo (bar) suffix", "foo (bar) (alias)"]) {
     for (const file of [
       "/app/crash.cjs",
       "/app/project (backup/crash.cjs",

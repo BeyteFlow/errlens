@@ -7,6 +7,8 @@ export interface StackFrame {
   file: string;
   line: number;
   column: number;
+  // Present when the function/location boundary cannot be determined safely.
+  raw?: string;
 }
 
 export interface SnippetLine {
@@ -44,13 +46,16 @@ function parseStackLine(line: string): StackFrame | null {
   }
   rest = rest.slice(2).replace(LEADING_WHITESPACE_RE, "");
 
+  const rawFrame = rest.trim();
+
   // Optional "async " prefix (only when "async" is a whole word).
   if (rest.startsWith("async") && LEADING_WHITESPACE_RE.test(rest.slice(5))) {
     rest = rest.slice(5).replace(LEADING_WHITESPACE_RE, "");
   }
   if (!rest) return null;
 
-  return parseFrame(rest);
+  const frame = parseFrame(rest);
+  return frame?.raw ? { ...frame, raw: rawFrame } : frame;
 }
 
 function parseFrame(text: string): StackFrame | null {
@@ -71,6 +76,23 @@ function parseFrame(text: string): StackFrame | null {
         candidate.startsWith("file://") ||
         candidate.startsWith("node:")
       ) {
+        if (locationSeparator > 0) {
+          // Both top-level separators plausibly start an absolute location.
+          // E.g. "X (/A) (/B)/rest.cjs:1:2)" can mean a path containing
+          // ") (/" or a computed function label "X (/A)". Even a balanced
+          // final group doesn't prove the earlier text isn't part of a path.
+          // Preserve the unsplit frame and known coordinates, never guess
+          // a file or consult the local filesystem to choose between them.
+          const suffix = rest.slice(0, -1).trimEnd().match(/:(\d+):(\d+)$/);
+          if (!suffix) return null;
+          return {
+            function: null,
+            file: "",
+            line: Number(suffix[1]),
+            column: Number(suffix[2]),
+            raw: rest,
+          };
+        }
         locationSeparator = separator;
       }
 

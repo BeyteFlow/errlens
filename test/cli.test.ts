@@ -159,34 +159,77 @@ for (const folder of ["project (backup", "project backup)"]) {
   });
 }
 
-test("run retains a computed method with a path-like label and real source context", () => {
-  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-method-"));
+test("run retains raw ambiguous frames rather than showing a guessed source location", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-ambiguous-"));
   try {
-    for (const folder of ["plain", "project (backup", "project backup)", "project (/archive)"]) {
+    const cases = [
+      {
+        folder: path.join("project backup) (", "archive)"),
+        method: "crash",
+        source: "function crash() {\n  const user = undefined;\n  return user.name;\n}\ncrash();\n",
+      },
+      {
+        folder: "project backup)",
+        method: "foo (/bar)",
+        source: 'const obj = { ["foo (/bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (/bar)"]();\n',
+      },
+    ];
+    // POSIX paths can have the exact ") (/" shape in the review. For
+    // portability, the two cases below use the native path separators.
+    for (const { folder, method, source } of cases) {
       const crashFolder = path.join(tmpDir, folder);
       fs.mkdirSync(crashFolder, { recursive: true });
       const crashFile = path.join(crashFolder, "crash.cjs");
-      const method = "foo (/bar)";
-      fs.writeFileSync(
-        crashFile,
-        'const obj = { ["foo (/bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (/bar)"]();\n',
-        "utf8"
-      );
+      fs.writeFileSync(crashFile, source, "utf8");
 
       const json = runCli(["run", crashFile, "--json"]);
       assert.equal(json.status, 1);
-      assert.deepEqual(JSON.parse(json.stdout).locations[0], {
-        function: method,
-        file: crashFile,
+      const location = JSON.parse(json.stdout).locations[0];
+      assert.deepEqual(location, {
+        function: null,
+        file: "",
         line: 3,
         column: 15,
+        raw: `${method} (${crashFile}:3:15)`,
       });
 
       const pretty = runCli(["run", crashFile, "--context"]);
       assert.equal(pretty.status, 1);
-      assert.match(pretty.stdout, /CONTEXT:/);
-      assert.match(pretty.stdout, /return user\.name;/);
+      assert.match(pretty.stdout, /LOCATION \(ambiguous\):/);
+      assert.doesNotMatch(pretty.stdout, /CONTEXT:/);
+      assert.ok(pretty.stdout.includes(method));
     }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("run preserves unambiguous computed method frames and context", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-method-"));
+  try {
+    const crashFolder = path.join(tmpDir, "project backup)");
+    fs.mkdirSync(crashFolder);
+    const crashFile = path.join(crashFolder, "crash.cjs");
+    fs.writeFileSync(
+      crashFile,
+      'const obj = { ["foo (bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (bar)"]();\n',
+      "utf8"
+    );
+
+    const json = runCli(["run", crashFile, "--json"]);
+    assert.equal(json.status, 1);
+    assert.deepEqual(JSON.parse(json.stdout).locations[0], {
+      function: "foo (bar)",
+      file: crashFile,
+      line: 3,
+      column: 15,
+    });
+
+    const pretty = runCli(["run", crashFile, "--context"]);
+    assert.equal(pretty.status, 1);
+    assert.match(pretty.stdout, /LOCATION:/);
+    assert.match(pretty.stdout, /CONTEXT:/);
+    assert.match(pretty.stdout, /return user\.name;/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

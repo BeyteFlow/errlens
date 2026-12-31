@@ -206,6 +206,8 @@ Example response from `analyze <errorString>` (match found):
 
 `locations` is an array of stack frames parsed from the error. When no stack trace is present, it is an empty array.
 
+ErrLens scans for top-level ` (` separators after completed groups, treating nested groups and slash-separated continuations as part of the current location. If more than one separator found this way could introduce an absolute path, file URL, or Node location, the boundary is ambiguous: the apparent label can also be part of a path containing `) (`. ErrLens preserves the unsplit frame text (after `at `) in an optional `raw` field, sets `function` to `null` and `file` to an empty string, and retains the known line and column. It does not guess a file based on local file existence. Normal location objects retain their existing shape.
+
 #### Stack Trace Context
 
 When the error string contains a Node-style stack trace, ErrLens extracts the frame details (function name, file, line, column) automatically. Use `--context` to print a 5-line snippet around the first application frame:
@@ -226,7 +228,7 @@ errlens analyze "TypeError: arr.join is not a function
    14  }
 ```
 
-Internal frames (`node:internal/...`, `at <anonymous>`) are skipped when choosing the context location. Source snippets are only read from regular files inside the current working directory: `file://` locations are decoded, but paths outside the project root, symlink escapes, non-regular files, and files over 256 KiB are rejected and no snippet is shown.
+Internal frames (`node:internal/...`, `at <anonymous>`) are skipped when choosing the context location. An ambiguous location is shown as `LOCATION (ambiguous)` without a source snippet; a later frame is not substituted for it. Source snippets are only read from regular files inside the current working directory: `file://` locations are decoded, but paths outside the project root, symlink escapes, non-regular files, and files over 256 KiB are rejected and no snippet is shown.
 
 Exit codes (useful for CI):
 
