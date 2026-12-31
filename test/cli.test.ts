@@ -286,3 +286,57 @@ test("run reports success for a script that exits cleanly", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("analyze skips ambiguous frames only when every candidate is internal", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-internal-"));
+  try {
+    const nextFile = path.join(tmpDir, "next.cjs");
+    fs.writeFileSync(nextFile, "const user = undefined;\nconsole.log(user.name);\n");
+    const internal = [
+      "foo (node:internal/label) (node:internal/example:3:15)",
+      "async foo (alias) (node:internal/label) (node:internal/example:3:15)",
+      "foo ( node:internal/label) ( node:internal/example:3:15)",
+    ];
+    for (const first of internal) {
+      const stack = `Cannot read properties of undefined\n    at ${first}\n    at next (${nextFile}:2:3)`;
+      const result = runCli(["--context", "analyze", stack]);
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /LOCATION: next/);
+      assert.doesNotMatch(result.stdout, /LOCATION \(ambiguous\)/);
+      assert.match(result.stdout, /CONTEXT:/);
+      assert.match(result.stdout, /console\.log\(user\.name\)/);
+
+      const json = runCli(["analyze", stack, "--json"]);
+      assert.deepEqual(JSON.parse(json.stdout).locations[0], {
+        function: null,
+        file: "",
+        line: 3,
+        column: 15,
+        raw: first,
+      });
+    }
+
+    for (const first of [
+      "foo (node:internal/label) (/app/example:3:15)",
+      "foo (/app/label) (node:internal/example:3:15)",
+      "foo (node:a) (node:b) (/app/example:3:15)",
+      "foo (node:a) (node:b) (file:///app/example:3:15)",
+      "foo (node:a) (node:b) (src/example:3:15)",
+    ]) {
+      const stack = `Cannot read properties of undefined\n    at ${first}\n    at next (${nextFile}:2:3)`;
+      const result = runCli(["--context", "analyze", stack]);
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /LOCATION \(ambiguous\):/);
+      assert.doesNotMatch(result.stdout, /CONTEXT:/);
+    }
+
+    const onlyInternal = runCli([
+      "analyze",
+      `Cannot read properties of undefined\n    at ${internal[0]}`,
+    ]);
+    assert.equal(onlyInternal.status, 1);
+    assert.match(onlyInternal.stdout, /LOCATION \(ambiguous\):/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

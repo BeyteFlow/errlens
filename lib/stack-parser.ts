@@ -161,6 +161,44 @@ function parseStackTrace(errorString: unknown): StackFrame[] {
   return frames;
 }
 
+// Classify ambiguous frames without choosing a file or changing serialized output.
+function isInternalLocation(location: StackFrame): boolean {
+  if (!location.raw) return isInternalFrame(location.file);
+
+  const raw = location.raw;
+  let separator = raw.indexOf(" (");
+  let candidates = 0;
+  while (separator > 0) {
+    let start = separator + 2;
+    while (start < raw.length && /\s/.test(raw[start])) start++;
+
+    if (raw.startsWith("node:", start)) {
+      candidates++;
+    } else if (candidates > 0) {
+      // Another possible location, including a relative path, may belong to
+      // the application. Keep the ambiguous frame rather than hiding it.
+      return false;
+    } else if (
+      raw[start] === "/" ||
+      raw[start] === "\\" ||
+      path.win32.isAbsolute(raw.slice(start, start + 3)) ||
+      raw.startsWith("file://", start)
+    ) {
+      return false;
+    }
+
+    let depth = 1;
+    let end = separator + 2;
+    for (; end < raw.length && depth > 0; end++) {
+      if (raw[end] === "(") depth++;
+      else if (raw[end] === ")") depth--;
+    }
+    if (depth !== 0 || end === raw.length) break;
+    separator = raw.indexOf(" (", end);
+  }
+  return candidates >= 2;
+}
+
 function isInternalFrame(file: string): boolean {
   return (
     file.startsWith("node:") ||
@@ -261,4 +299,5 @@ export {
   parseFrame,
   sourceSnippet,
   isInternalFrame,
+  isInternalLocation,
 };

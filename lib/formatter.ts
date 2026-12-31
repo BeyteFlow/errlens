@@ -2,7 +2,7 @@ import chalk from "chalk";
 import boxen from "boxen";
 import { resolveTheme } from "./themes.ts";
 import type { Theme } from "./themes.ts";
-import { sourceSnippet, isInternalFrame } from "./stack-parser.ts";
+import { sourceSnippet, isInternalLocation } from "./stack-parser.ts";
 import type { SourceSnippet, StackFrame } from "./stack-parser.ts";
 import type { MatchedError } from "./matcher.ts";
 
@@ -84,7 +84,7 @@ ${chalk[theme.id].bold("🏷️  KEY:")} ${error.match}`;
   if (locations.length > 0) {
     // An unresolved application frame still precedes later, parsed frames.
     // Show the original frame, not a later location presented as the crash.
-    const appFrames = locations.filter((l) => l.raw || !isInternalFrame(l.file));
+    const appFrames = locations.filter((l) => !isInternalLocation(l));
     const frame = appFrames[0] || locations[0];
 
     const label = frame.raw ? "📍 LOCATION (ambiguous):" : "📍 LOCATION:";
