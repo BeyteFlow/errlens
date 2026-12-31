@@ -104,6 +104,27 @@ function parseFrame(text: string): StackFrame | null {
         if (rest[end] === "(") depth++;
         else if (rest[end] === ")") depth--;
       }
+      if (
+        locationSeparator > 0 &&
+        separator > locationSeparator &&
+        depth === 0 &&
+        end === rest.length
+      ) {
+        // The final wrapper may instead be a relative, eval, or bundler
+        // location following a path-like function label. Both readings are
+        // possible, so retain the original frame without guessing.
+        const trailing = rest.slice(separator + 2, -1).trim();
+        const suffix = trailing.match(/:(\d+):(\d+)$/);
+        if (suffix && trailing.slice(0, suffix.index).trim()) {
+          return {
+            function: null,
+            file: "",
+            line: Number(suffix[1]),
+            column: Number(suffix[2]),
+            raw: rest,
+          };
+        }
+      }
       if (depth !== 0 || end === rest.length) break;
 
       const next = rest.indexOf(" (", end);
@@ -193,7 +214,10 @@ function isInternalLocation(location: StackFrame): boolean {
       if (raw[end] === "(") depth++;
       else if (raw[end] === ")") depth--;
     }
-    if (depth !== 0 || end === raw.length) break;
+    // An unclosed group can hide a later application location. Do not
+    // classify that frame as entirely internal.
+    if (depth !== 0) return false;
+    if (end === raw.length) break;
     separator = raw.indexOf(" (", end);
   }
   return candidates >= 2;

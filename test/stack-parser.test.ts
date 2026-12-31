@@ -8,6 +8,7 @@ import {
   parseStackTrace,
   parseFrame,
   sourceSnippet,
+  isInternalLocation,
 } from "../lib/stack-parser.ts";
 
 const multiLineStack = `TypeError: Cannot read properties of undefined (reading 'foo')
@@ -144,12 +145,44 @@ test("preserves unambiguous parenthesized labels and locations", () => {
     "/app/project (/archive)/crash.cjs",
     "/app/project (/archive/crash.cjs",
     "/app/project backup)/another (/archive)/crash.cjs",
-    "/app/project backup) (archive/crash.cjs",
   ]) {
     assert.deepEqual(parseStackTrace(`    at foo (${file}:1:70)`), [
       { function: "foo", file, line: 1, column: 70 },
     ]);
   }
+});
+
+test("keeps ambiguous frames with non-absolute trailing locations raw", () => {
+  for (const raw of [
+    "foo (/api) (src/app.js:1:2)",
+    "foo (/api) (../src/app.js:1:2)",
+    "foo (/api) (app.js:1:2)",
+    "foo (/api) (eval at x (/app.js:1:2):1:2)",
+    "foo (/api) (eval at x (/app.js:1:2), <anonymous>:1:2)",
+    "foo (/api) (webpack-internal:///app.js:1:2)",
+    "foo (C:\\Users\\Dell\\api) (src/app.js:1:2)",
+    "foo (node:internal/label) (src/app.js:1:2)",
+    "foo (/api) (alias) (src/app (copy):1:2)",
+    "foo (/app/project backup) (archive/crash.cjs:1:2)",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at ${raw}`), [
+      { function: null, file: "", line: 1, column: 2, raw },
+    ]);
+  }
+});
+
+test("does not classify an unclosed internal candidate group as internal", () => {
+  for (const raw of [
+    "foo (node:a) (node:b (/app/crash.cjs:3:15)",
+    "foo (node:a) (node:b (src/crash.cjs:3:15)",
+  ]) {
+    assert.equal(isInternalLocation({ function: null, file: "", line: 3, column: 15, raw }), false);
+  }
+  const internal = "foo (node:a) (node:b:3:15)";
+  assert.equal(
+    isInternalLocation({ function: null, file: "", line: 3, column: 15, raw: internal }),
+    true
+  );
 });
 
 test("returns [] for empty input and non-frames", () => {

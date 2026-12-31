@@ -206,7 +206,7 @@ Example response from `analyze <errorString>` (match found):
 
 `locations` is an array of stack frames parsed from the error. When no stack trace is present, it is an empty array.
 
-ErrLens scans for top-level ` (` separators after completed groups, treating nested groups and slash-separated continuations as part of the current location. If more than one separator found this way could introduce an absolute path, file URL, or Node location, the boundary is ambiguous: the apparent label can also be part of a path containing `) (`. ErrLens preserves the unsplit frame text (after `at `) in an optional `raw` field, sets `function` to `null` and `file` to an empty string, and retains the known line and column. It does not guess a file based on local file existence. Normal location objects retain their existing shape.
+ErrLens scans for top-level ` (` separators after completed groups, treating nested groups and slash-separated continuations as part of the current location. If more than one separator found this way could introduce an absolute path, file URL, or Node location, the boundary is ambiguous: the apparent label can also be part of a path containing `) (`. A final wrapper containing a relative path, eval location, or bundler location can also create this ambiguity after a path-like label. ErrLens preserves the unsplit frame text (after `at `) in an optional `raw` field, sets `function` to `null` and `file` to an empty string, and retains the known line and column. It does not guess a file based on local file existence. Normal location objects retain their existing shape.
 
 #### Stack Trace Context
 
