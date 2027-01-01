@@ -163,6 +163,8 @@ errlens run test.js --json > ci-report.json
 
 In `--json` mode, ErrLens prints only JSON (no spinner, colors, or terminal boxes).
 
+When no exact phrase matches, ErrLens uses Fuse.js to suggest up to three close matches. Try `errlens analyze "cannot read propeties of undefined" --json`. Each suggestion includes a `score` from 0 to 1, with lower scores listed first. Exact matches keep their original format and omit `score`.
+
 Example response from `run`:
 
 ```json
@@ -283,7 +285,7 @@ errlens analyze "Cannot read properties of undefined" --verbose
 ```
 
 Verbose output adds:
-- **MATCH:** the exact substring that triggered the database lookup
+- **MATCH:** the exact substring or the message used for a fuzzy search
 - **LENGTH:** character count of the match phrase
 - **KEY:** the internal database key used
 

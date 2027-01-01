@@ -51,6 +51,17 @@ test("analyze --json outputs machine-readable JSON without ANSI codes", () => {
   assert.deepEqual(payload.locations, []);
 });
 
+test("analyze --json ranks fuzzy matches for a misspelled message", () => {
+  const result = runCli(["analyze", "cannot read propeties of undefined", "--json"]);
+  assert.equal(result.status, 1);
+  const { count, matches } = JSON.parse(result.stdout);
+  assert.equal(count, matches.length);
+  assert.equal(matches[0].match, "Cannot read properties of undefined");
+  assert.equal("matchedText" in matches[0], false);
+  assert.equal(typeof matches[0].score, "number");
+  assert.ok(matches[0].score > 0 && matches[0].score < 1);
+});
+
 test("analyze --json with an unknown language falls back to English", () => {
   const english = JSON.parse(
     runCli(["analyze", "is not a function", "--json"]).stdout
