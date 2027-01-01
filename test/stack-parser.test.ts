@@ -185,6 +185,35 @@ test("does not classify an unclosed internal candidate group as internal", () =>
   );
 });
 
+test("keeps ambiguous frames raw when the final group is unclosed", () => {
+  for (const [raw, column] of [
+    ["foo (/api) (alias (src/app.js:1:33)", 33],
+    ["foo (/api) (alias (nested (../src/app.js:1:34)", 34],
+    ["foo (node:internal/label) (alias (src/app.js:1:35)", 35],
+  ] as const) {
+    const frames = parseStackTrace(`    at ${raw}`);
+    assert.deepEqual(frames, [
+      { function: null, file: "", line: 1, column, raw },
+    ]);
+    assert.equal(isInternalLocation(frames[0]), false);
+  }
+});
+
+test("classifies ambiguous frames as internal when every candidate is internal", () => {
+  for (const [raw, expected] of [
+    ["foo (node:internal/label) (<anonymous>:1:44)", true],
+    ["foo (node:internal/label) (internal/test.js:1:44)", true],
+    ["foo (node:internal/label) (src/app.js:1:44)", false],
+    ["foo (/api) (<anonymous>:1:44)", false],
+  ] as const) {
+    const frames = parseStackTrace(`    at ${raw}`);
+    assert.deepEqual(frames, [
+      { function: null, file: "", line: 1, column: 44, raw },
+    ]);
+    assert.equal(isInternalLocation(frames[0]), expected);
+  }
+});
+
 test("returns [] for empty input and non-frames", () => {
   assert.deepEqual(parseStackTrace(""), []);
   assert.deepEqual(parseStackTrace("TypeError: nothing here"), []);

@@ -107,10 +107,10 @@ function parseFrame(text: string): StackFrame | null {
       if (
         locationSeparator > 0 &&
         separator > locationSeparator &&
-        depth === 0 &&
         end === rest.length
       ) {
-        // The final wrapper may instead be a relative, eval, or bundler
+        // The final wrapper, even with an unclosed parenthesis,
+        // may instead be a relative, eval, or bundler
         // location following a path-like function label. Both readings are
         // possible, so retain the original frame without guessing.
         const trailing = rest.slice(separator + 2, -1).trim();
@@ -193,7 +193,11 @@ function isInternalLocation(location: StackFrame): boolean {
     let start = separator + 2;
     while (start < raw.length && /\s/.test(raw[start])) start++;
 
-    if (raw.startsWith("node:", start)) {
+    if (
+      raw.startsWith("node:", start) ||
+      raw.startsWith("internal/", start) ||
+      raw.startsWith("<", start)
+    ) {
       candidates++;
     } else if (candidates > 0) {
       // Another possible location, including a relative path, may belong to

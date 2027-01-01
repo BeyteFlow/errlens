@@ -228,7 +228,7 @@ errlens analyze "TypeError: arr.join is not a function
    14  }
 ```
 
-Internal frames (`node:internal/...`, `at <anonymous>`) are skipped when choosing the context location. An ambiguous location is shown as `LOCATION (ambiguous)` without a source snippet; a later frame is not substituted for it. Source snippets are only read from regular files inside the current working directory: `file://` locations are decoded, but paths outside the project root, symlink escapes, non-regular files, and files over 256 KiB are rejected and no snippet is shown.
+Internal frames (`node:internal/...`, `at <anonymous>`) are skipped when choosing the context location. An ambiguous location that is not classified as internal is shown as `LOCATION (ambiguous)` without a source snippet; a later frame is not substituted for it. Ambiguous locations classified as internal are skipped, and a later application frame may be displayed with its source snippet. Source snippets are only read from regular files inside the current working directory: `file://` locations are decoded, but paths outside the project root, symlink escapes, non-regular files, and files over 256 KiB are rejected and no snippet is shown.
 
 Exit codes (useful for CI):
 
