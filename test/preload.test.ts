@@ -17,7 +17,11 @@ function runWithPreload(preload: string, source: string) {
       env: { ...process.env, NO_COLOR: "1" },
     });
     // The box wraps long paths, so drop its borders and whitespace.
-    return { status: result.status, text: result.stdout.replace(/[\s│]/g, "") };
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      text: result.stdout.replace(/[\s│]/g, ""),
+    };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -32,10 +36,23 @@ for (const [preload, kind, source] of [
   ["injector.ts", "unhandled rejection", rejected],
 ]) {
   test(`${preload} reports the location of an ${kind}`, () => {
-    const { status, text } = runWithPreload(preload, source);
+    const { status, text, stderr } = runWithPreload(preload, source);
 
     assert.equal(status, 1);
+    assert.equal(stderr, "");
     assert.match(text, /LOCATION:/);
     assert.match(text, /crash\.mjs:2:/);
+  });
+
+  test(`${preload} keeps the original ${kind} with fuzzy suggestions`, () => {
+    const message = "Cannot read propeties of undefined (reading 'customerId')";
+    const error = `new TypeError(${JSON.stringify(message)})`;
+    const crash = source === rejected ? `Promise.reject(${error});` : `throw ${error};`;
+    const { status, text, stderr } = runWithPreload(preload, crash);
+
+    assert.equal(status, 1);
+    assert.ok(stderr.includes(`TypeError: ${message}`));
+    assert.match(stderr, /crash\.mjs:1:/);
+    assert.match(text, /suggestions/i);
   });
 }

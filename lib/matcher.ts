@@ -1,6 +1,7 @@
 import database from "./database.json" with { type: "json" };
 import fs from "node:fs";
 import path from "node:path";
+import Fuse from "fuse.js";
 
 export interface ErrorEntry {
   name: string;
@@ -13,6 +14,7 @@ export interface ErrorEntry {
 
 export interface MatchedError extends ErrorEntry {
   matchedText: string;
+  score?: number;
 }
 
 export interface FindResult {
@@ -23,6 +25,8 @@ export interface FindResult {
 type Locale = Record<string, string>;
 
 const entries = database as ErrorEntry[];
+const fuzzyThreshold = 0.2;
+let fuzzyIndex: Fuse<ErrorEntry> | undefined;
 
 // Collapse whitespace runs so line-wrapped or oddly spaced messages still match.
 function normalizeSpace(value: string): string {
@@ -85,6 +89,34 @@ function translateEntry(entry: ErrorEntry, locale: Locale): ErrorEntry {
   };
 }
 
+function findFuzzyMatches(text: string, locale: Locale): MatchedError[] {
+  // Search the diagnostic without the error class, parenthetical details or stack.
+  const message = /^[ \t]*\w*Error:\s*(.+)/im.exec(text)?.[1] ?? text;
+  const matchedText = message.split(" (", 1)[0].trim();
+  const query = normalizeSpace(matchedText);
+  // Avoid generic fragments and running a fuzzy search over an entire log.
+  if (query.length < 8 || query.length > 128) return [];
+
+  fuzzyIndex ??= new Fuse(entries, {
+    keys: ["match"],
+    includeScore: true,
+    ignoreLocation: true,
+    ignoreFieldNorm: true,
+    threshold: fuzzyThreshold,
+  });
+
+  const matches: MatchedError[] = [];
+  for (const { item, score } of fuzzyIndex.search(query)) {
+    // Fuse scores long queries in chunks and can match very short substrings.
+    if (score === undefined || score > fuzzyThreshold) continue;
+    if (query.length * 2 <= item.match.length) continue;
+    if (matches.some((m) => m.name === item.name)) continue;
+    matches.push({ ...translateEntry(item, locale), matchedText, score });
+    if (matches.length === 3) break;
+  }
+  return matches;
+}
+
 function findError(input: unknown, lang: unknown = "en"): FindResult {
   if (!input) return { count: 0, matches: [] };
 
@@ -102,6 +134,11 @@ function findError(input: unknown, lang: unknown = "en"): FindResult {
     // STRICT CHECK: The phrase must exist in the error log (whitespace-insensitive)
     return lowerInput.includes(matchPhrase);
   });
+
+  if (foundMatches.length === 0) {
+    const matches = findFuzzyMatches(text, locale);
+    return { count: matches.length, matches };
+  }
 
   // 3. SPECIFICITY SORTING (The Secret Sauce)
   // If we find "Cannot read properties of undefined" AND "TypeError",
