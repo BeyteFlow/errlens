@@ -8,6 +8,7 @@ import {
   parseStackTrace,
   parseFrame,
   sourceSnippet,
+  isInternalLocation,
 } from "../lib/stack-parser.ts";
 
 const multiLineStack = `TypeError: Cannot read properties of undefined (reading 'foo')
@@ -56,6 +57,200 @@ test("parses frames without function name, async frames, parens and file URLs", 
   );
   assert.equal(urlFrames.length, 1);
   assert.equal(urlFrames[0].file, "file:///home/user/app/dist/main.js");
+});
+
+test("preserves absolute stack paths containing unmatched parentheses", () => {
+  for (const file of [
+    "/home/user/project (backup/app.js",
+    "/home/user/project backup)/app.js",
+    "C:\\Users\\Dell\\project (backup\\app.js",
+    "C:\\Users\\Dell\\project backup)\\app.js",
+    "file:///home/user/project%20(backup/app.mjs",
+    "file:///home/user/project%20backup)/app.mjs",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at readFoo (${file}:12:5)`), [
+      { function: "readFoo", file, line: 12, column: 5 },
+    ]);
+  }
+});
+
+test("preserves balanced wrappers and relative paths", () => {
+  assert.deepEqual(
+    parseStackTrace("    at readFoo (alias) (src/project (backup)/app.js:12:5)"),
+    [
+      {
+        function: "readFoo (alias)",
+        file: "src/project (backup)/app.js",
+        line: 12,
+        column: 5,
+      },
+    ]
+  );
+  assert.deepEqual(parseStackTrace("    at readFoo ( /home/user/app.js:1:2 )"), [
+    { function: "readFoo", file: "/home/user/app.js", line: 1, column: 2 },
+  ]);
+});
+
+test("keeps ambiguous path-like groups raw instead of guessing their separator", () => {
+  // Both readings of these lines are valid: a path containing ") (/" or
+  // a computed label ending in a path-like group. The same rule applies
+  // even when a suffix looks like a balanced wrapper.
+  for (const raw of [
+    "crash (/app/project backup) (/archive)/crash.cjs:3:15)",
+    "foo (/bar) (/app/project backup)/crash.cjs:1:70)",
+    "foo (/bar) (/app/crash.cjs:1:70)",
+    "foo (/bar) suffix (/app/project (backup/crash.cjs:1:70)",
+    "foo (/bar) (alias) (C:\\Users\\Dell\\project (backup\\crash.cjs:1:70)",
+    "foo (/bar) (file:///app/project%20backup)/crash.mjs:1:70)",
+  ]) {
+    const line = raw.startsWith("crash") ? 3 : 1;
+    const column = raw.startsWith("crash") ? 15 : 70;
+    assert.deepEqual(parseFrame(raw), { function: null, file: "", line, column, raw });
+    assert.deepEqual(parseStackTrace(`    at ${raw}\n    at next (/app/next.cjs:2:3)`), [
+      { function: null, file: "", line, column, raw },
+      { function: "next", file: "/app/next.cjs", line: 2, column: 3 },
+    ]);
+  }
+});
+
+test("preserves async text in an ambiguous raw frame", () => {
+  assert.deepEqual(parseStackTrace("    at async foo (/bar) (/app.js:1:2)"), [
+    {
+      function: null,
+      file: "",
+      line: 1,
+      column: 2,
+      raw: "async foo (/bar) (/app.js:1:2)",
+    },
+  ]);
+});
+
+test("preserves unambiguous parenthesized labels and locations", () => {
+  for (const fn of ["foo (bar)", "foo (bar) suffix", "foo (bar) (alias)"]) {
+    for (const file of [
+      "/app/crash.cjs",
+      "/app/project (backup/crash.cjs",
+      "/app/project backup)/crash.cjs",
+      "/app/project (/archive)/crash.cjs",
+      "C:\\Users\\Dell\\project (backup\\crash.cjs",
+      "file:///app/project%20backup)/crash.mjs",
+    ]) {
+      assert.deepEqual(parseStackTrace(`    at ${fn} (${file}:1:70)`), [
+        { function: fn, file, line: 1, column: 70 },
+      ]);
+    }
+  }
+
+  for (const file of [
+    "/app/project (/archive)/crash.cjs",
+    "/app/project (/archive/crash.cjs",
+    "/app/project backup)/another (/archive)/crash.cjs",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at foo (${file}:1:70)`), [
+      { function: "foo", file, line: 1, column: 70 },
+    ]);
+  }
+});
+
+test("keeps ambiguous frames with non-absolute trailing locations raw", () => {
+  for (const raw of [
+    "foo (/api) (src/app.js:1:2)",
+    "foo (/api) (../src/app.js:1:2)",
+    "foo (/api) (app.js:1:2)",
+    "foo (/api) (eval at x (/app.js:1:2):1:2)",
+    "foo (/api) (eval at x (/app.js:1:2), <anonymous>:1:2)",
+    "foo (/api) (webpack-internal:///app.js:1:2)",
+    "foo (C:\\Users\\Dell\\api) (src/app.js:1:2)",
+    "foo (node:internal/label) (src/app.js:1:2)",
+    "foo (/api) (alias) (src/app (copy):1:2)",
+    "foo (/app/project backup) (archive/crash.cjs:1:2)",
+  ]) {
+    assert.deepEqual(parseStackTrace(`    at ${raw}`), [
+      { function: null, file: "", line: 1, column: 2, raw },
+    ]);
+  }
+});
+
+test("does not classify an unclosed internal candidate group as internal", () => {
+  for (const raw of [
+    "foo (node:a) (node:b (/app/crash.cjs:3:15)",
+    "foo (node:a) (node:b (src/crash.cjs:3:15)",
+  ]) {
+    assert.equal(isInternalLocation({ function: null, file: "", line: 3, column: 15, raw }), false);
+  }
+  const internal = "foo (node:a) (node:b:3:15)";
+  assert.equal(
+    isInternalLocation({ function: null, file: "", line: 3, column: 15, raw: internal }),
+    true
+  );
+});
+
+test("keeps ambiguous frames raw when the final group is unclosed", () => {
+  for (const [raw, column] of [
+    ["foo (/api) (alias (src/app.js:1:33)", 33],
+    ["foo (/api) (alias (nested (../src/app.js:1:34)", 34],
+    ["foo (node:internal/label) (alias (src/app.js:1:35)", 35],
+  ] as const) {
+    const frames = parseStackTrace(`    at ${raw}`);
+    assert.deepEqual(frames, [
+      { function: null, file: "", line: 1, column, raw },
+    ]);
+    assert.equal(isInternalLocation(frames[0]), false);
+  }
+});
+
+test("classifies ambiguous frames as internal when every candidate is internal", () => {
+  for (const [raw, expected] of [
+    ["foo (node:internal/label) (<anonymous>:1:44)", true],
+    ["foo (node:internal/label) (internal/test.js:1:44)", true],
+    ["foo (node:internal/label) (src/app.js:1:44)", false],
+    ["foo (/api) (<anonymous>:1:44)", false],
+  ] as const) {
+    const frames = parseStackTrace(`    at ${raw}`);
+    assert.deepEqual(frames, [
+      { function: null, file: "", line: 1, column: 44, raw },
+    ]);
+    assert.equal(isInternalLocation(frames[0]), expected);
+  }
+});
+
+test("keeps nested application locations eligible inside apparently balanced groups", () => {
+  for (const label of ["node:a", "internal/label"]) {
+    for (const file of [
+      "/app/project backup)/crash.cjs",
+      "src/project backup)/crash.cjs",
+      "C:\\app\\project backup)\\crash.cjs",
+    ]) {
+      const raw = `foo (${label}) (<anonymous> (${file}:1:29)`;
+      const frames = parseStackTrace(`    at ${raw}`);
+      assert.equal(frames.length, 1);
+      assert.equal(isInternalLocation(frames[0]), false, raw);
+      assert.equal(
+        isInternalLocation({ function: null, file: "", line: 1, column: 29, raw }),
+        false,
+        raw
+      );
+      if (!file.startsWith("C:")) {
+        assert.deepEqual(frames, [
+          { function: null, file: "", line: 1, column: 29, raw },
+        ]);
+      }
+    }
+  }
+
+  for (const raw of [
+    "foo (node:a) (node:b:1:29)",
+    "foo (internal/label) (<anonymous>:1:29)",
+    "foo (<anonymous>) (internal/test.js:1:29)",
+    "foo (node:a) (node:b (node:c):1:29)",
+    "foo (label) (node:a) (node:b:1:29)",
+  ]) {
+    assert.equal(
+      isInternalLocation({ function: null, file: "", line: 1, column: 29, raw }),
+      true,
+      raw
+    );
+  }
 });
 
 test("returns [] for empty input and non-frames", () => {

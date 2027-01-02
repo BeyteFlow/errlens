@@ -7,6 +7,8 @@ export interface StackFrame {
   file: string;
   line: number;
   column: number;
+  // Present when the function/location boundary cannot be determined safely.
+  raw?: string;
 }
 
 export interface SnippetLine {
@@ -44,34 +46,112 @@ function parseStackLine(line: string): StackFrame | null {
   }
   rest = rest.slice(2).replace(LEADING_WHITESPACE_RE, "");
 
+  const rawFrame = rest.trim();
+
   // Optional "async " prefix (only when "async" is a whole word).
   if (rest.startsWith("async") && LEADING_WHITESPACE_RE.test(rest.slice(5))) {
     rest = rest.slice(5).replace(LEADING_WHITESPACE_RE, "");
   }
   if (!rest) return null;
 
-  return parseFrame(rest);
+  const frame = parseFrame(rest);
+  return frame?.raw ? { ...frame, raw: rawFrame } : frame;
 }
 
 function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
+  const original = rest;
   let fnName: string | null = null;
 
-  // Function frames wrap the location in parentheses: fn (loc). The location
-  // itself may contain parens (e.g. "C:\dir (copy)\file.js:1:1"), so match the
-  // opening paren that corresponds to the final closing paren instead of using
-  // a naive lastIndexOf(" (").
+  // Function frames wrap the location in parentheses: fn (loc). Real Node
+  // paths may contain even unbalanced parentheses, and computed function
+  // names can have their own path-like groups (e.g. foo (/bar) (/app.js:1:2)).
   if (rest.endsWith(")")) {
-    let depth = 0;
-    for (let i = rest.length - 1; i >= 0; i--) {
-      const ch = rest[i];
-      if (ch === ")") depth++;
-      else if (ch === "(") {
-        depth--;
-        if (depth === 0) {
-          fnName = rest.slice(0, i).trim();
-          rest = rest.slice(i + 1, -1).trim();
-          break;
+    let separator = rest.indexOf(" (");
+    let locationSeparator = -1;
+    while (separator > 0) {
+      const candidate = rest.slice(separator + 2).trimStart();
+      if (
+        path.posix.isAbsolute(candidate) ||
+        path.win32.isAbsolute(candidate) ||
+        candidate.startsWith("file://") ||
+        candidate.startsWith("node:")
+      ) {
+        if (locationSeparator > 0) {
+          // Both top-level separators plausibly start an absolute location.
+          // E.g. "X (/A) (/B)/rest.cjs:1:2)" can mean a path containing
+          // ") (/" or a computed function label "X (/A)". Even a balanced
+          // final group doesn't prove the earlier text isn't part of a path.
+          // Preserve the unsplit frame and known coordinates, never guess
+          // a file or consult the local filesystem to choose between them.
+          const suffix = rest.slice(0, -1).trimEnd().match(/:(\d+):(\d+)$/);
+          if (!suffix) return null;
+          return {
+            function: null,
+            file: "",
+            line: Number(suffix[1]),
+            column: Number(suffix[2]),
+            raw: rest,
+          };
+        }
+        locationSeparator = separator;
+      }
+
+      // Skip completed label groups before a later wrapper; do not treat
+      // nested parentheses inside a location as another separator.
+      let depth = 1;
+      let end = separator + 2;
+      for (; end < rest.length && depth > 0; end++) {
+        if (rest[end] === "(") depth++;
+        else if (rest[end] === ")") depth--;
+      }
+      if (
+        locationSeparator > 0 &&
+        separator > locationSeparator &&
+        end === rest.length
+      ) {
+        // The final wrapper, even with an unclosed parenthesis,
+        // may instead be a relative, eval, or bundler
+        // location following a path-like function label. Both readings are
+        // possible, so retain the original frame without guessing.
+        const trailing = rest.slice(separator + 2, -1).trim();
+        const suffix = trailing.match(/:(\d+):(\d+)$/);
+        if (suffix && trailing.slice(0, suffix.index).trim()) {
+          return {
+            function: null,
+            file: "",
+            line: Number(suffix[1]),
+            column: Number(suffix[2]),
+            raw: rest,
+          };
+        }
+      }
+      if (depth !== 0 || end === rest.length) break;
+
+      const next = rest.indexOf(" (", end);
+      // A slash between groups suggests a continued path after an unmatched
+      // closing parenthesis, not a function label. Keep that path opaque.
+      if (next < 0 || /[\\/]/.test(rest.slice(end, next))) break;
+      separator = next;
+    }
+
+    if (locationSeparator > 0) {
+      fnName = rest.slice(0, locationSeparator).trim();
+      rest = rest.slice(locationSeparator + 2, -1).trim();
+    } else {
+      // Retain balanced-wrapper parsing for other formats, including relative
+      // paths and function labels containing parentheses.
+      let depth = 0;
+      for (let i = rest.length - 1; i >= 0; i--) {
+        const ch = rest[i];
+        if (ch === ")") depth++;
+        else if (ch === "(") {
+          depth--;
+          if (depth === 0) {
+            fnName = rest.slice(0, i).trim();
+            rest = rest.slice(i + 1, -1).trim();
+            break;
+          }
         }
       }
     }
@@ -82,9 +162,37 @@ function parseFrame(text: string): StackFrame | null {
   const locMatch = rest.match(/^(.+):(\d+):(\d+)$/);
   if (!locMatch) return null;
 
+  const file = locMatch[1];
+  if (
+    fnName &&
+    (fnName.includes(" (internal/") || fnName.includes(" (<")) &&
+    (file.startsWith("node:") || file.startsWith("internal/") || file.startsWith("<"))
+  ) {
+    // An internal-looking label may hide an application location after it.
+    let next = file.indexOf(" (");
+    while (next >= 0) {
+      let start = next + 2;
+      while (start < file.length && /\s/.test(file[start])) start++;
+      if (
+        !file.startsWith("node:", start) &&
+        !file.startsWith("internal/", start) &&
+        !file.startsWith("<", start)
+      ) {
+        return {
+          function: null,
+          file: "",
+          line: Number(locMatch[2]),
+          column: Number(locMatch[3]),
+          raw: original,
+        };
+      }
+      next = file.indexOf(" (", next + 2);
+    }
+  }
+
   return {
     function: fnName || null,
-    file: locMatch[1],
+    file,
     line: Number(locMatch[2]),
     column: Number(locMatch[3]),
   };
@@ -101,6 +209,71 @@ function parseStackTrace(errorString: unknown): StackFrame[] {
     if (frame) frames.push(frame);
   }
   return frames;
+}
+
+// Classify ambiguous frames without choosing a file or changing serialized output.
+function isInternalLocation(location: StackFrame): boolean {
+  if (!location.raw) return isInternalFrame(location.file);
+
+  const raw = location.raw;
+  let separator = raw.indexOf(" (");
+  let candidates = 0;
+  while (separator > 0) {
+    let start = separator + 2;
+    while (start < raw.length && /\s/.test(raw[start])) start++;
+
+    if (
+      raw.startsWith("node:", start) ||
+      raw.startsWith("internal/", start) ||
+      raw.startsWith("<", start)
+    ) {
+      candidates++;
+    } else if (candidates > 0) {
+      // Another possible location, including a relative path, may belong to
+      // the application. Keep the ambiguous frame rather than hiding it.
+      return false;
+    } else if (
+      raw[start] === "/" ||
+      raw[start] === "\\" ||
+      path.win32.isAbsolute(raw.slice(start, start + 3)) ||
+      raw.startsWith("file://", start)
+    ) {
+      return false;
+    }
+
+    let depth = 1;
+    let end = separator + 2;
+    for (; end < raw.length && depth > 0; end++) {
+      if (raw[end] === "(") depth++;
+      else if (raw[end] === ")") depth--;
+    }
+    // An unclosed group can hide a later application location. Do not
+    // classify that frame as entirely internal.
+    if (depth !== 0) return false;
+    if (end === raw.length) break;
+    separator = raw.indexOf(" (", end);
+  }
+  if (candidates < 2) return false;
+
+  // Parentheses in a path can make an unclosed label group appear balanced.
+  // Check nested separators as well rather than hiding a possible application frame.
+  let foundInternal = false;
+  let next = raw.indexOf(" (");
+  while (next > 0) {
+    let start = next + 2;
+    while (start < raw.length && /\s/.test(raw[start])) start++;
+    if (
+      raw.startsWith("node:", start) ||
+      raw.startsWith("internal/", start) ||
+      raw.startsWith("<", start)
+    ) {
+      foundInternal = true;
+    } else if (foundInternal) {
+      return false;
+    }
+    next = raw.indexOf(" (", next + 2);
+  }
+  return true;
 }
 
 function isInternalFrame(file: string): boolean {
@@ -203,4 +376,5 @@ export {
   parseFrame,
   sourceSnippet,
   isInternalFrame,
+  isInternalLocation,
 };

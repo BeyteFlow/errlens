@@ -2,7 +2,7 @@ import chalk from "chalk";
 import boxen from "boxen";
 import { resolveTheme } from "./themes.ts";
 import type { Theme } from "./themes.ts";
-import { sourceSnippet, isInternalFrame } from "./stack-parser.ts";
+import { sourceSnippet, isInternalLocation } from "./stack-parser.ts";
 import type { SourceSnippet, StackFrame } from "./stack-parser.ts";
 import type { MatchedError } from "./matcher.ts";
 
@@ -14,6 +14,7 @@ export interface FormatOptions {
 }
 
 function formatLocation(location: StackFrame): string {
+  if (location.raw) return location.raw;
   const fn = location.function ? `${location.function} (` : "";
   const close = location.function ? ")" : "";
   return `${fn}${location.file}:${location.line}:${location.column}${close}`;
@@ -81,16 +82,19 @@ ${chalk[theme.id].bold("🏷️  KEY:")} ${error.match}`;
   }
 
   if (locations.length > 0) {
-    const appFrames = locations.filter((l) => !isInternalFrame(l.file));
+    // An unresolved application frame still precedes later, parsed frames.
+    // Show the original frame, not a later location presented as the crash.
+    const appFrames = locations.filter((l) => !isInternalLocation(l));
     const frame = appFrames[0] || locations[0];
 
+    const label = frame.raw ? "📍 LOCATION (ambiguous):" : "📍 LOCATION:";
     const locationBlock = `
-${chalk[theme.infoLabel].bold("📍 LOCATION:")} ${chalk[theme.exampleCode](
+${chalk[theme.infoLabel].bold(label)} ${chalk[theme.exampleCode](
       formatLocation(frame)
     )}`;
     content += locationBlock;
 
-    if (options.context) {
+    if (options.context && !frame.raw) {
       const snippet = sourceSnippet(frame.file, frame.line, 2);
       const snippetBlock = formatSnippet(snippet, theme);
       if (snippetBlock) {

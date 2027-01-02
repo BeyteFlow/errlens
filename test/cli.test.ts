@@ -126,6 +126,115 @@ test("run analyzes a crashing script and preserves the exit code", () => {
   }
 });
 
+for (const folder of ["project (backup", "project backup)"]) {
+  test(`run retains real crashing frames and context from ${folder}`, () => {
+    const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-paren-"));
+    try {
+      const crashFolder = path.join(tmpDir, folder);
+      fs.mkdirSync(crashFolder);
+      const crashFile = path.join(crashFolder, "crash.cjs");
+      fs.writeFileSync(
+        crashFile,
+        "function crash() {\n  const user = undefined;\n  return user.name;\n}\ncrash();\n",
+        "utf8"
+      );
+
+      const json = runCli(["run", crashFile, "--json"]);
+      assert.equal(json.status, 1);
+      const payload = JSON.parse(json.stdout);
+      assert.deepEqual(payload.locations[0], {
+        function: "crash",
+        file: crashFile,
+        line: 3,
+        column: 15,
+      });
+
+      const pretty = runCli(["run", crashFile, "--context"]);
+      assert.equal(pretty.status, 1);
+      assert.match(pretty.stdout, /CONTEXT:/);
+      assert.match(pretty.stdout, /return user\.name;/);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+}
+
+test("run retains raw ambiguous frames rather than showing a guessed source location", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-ambiguous-"));
+  try {
+    const cases = [
+      {
+        folder: path.join("project backup) (", "archive)"),
+        method: "crash",
+        source: "function crash() {\n  const user = undefined;\n  return user.name;\n}\ncrash();\n",
+      },
+      {
+        folder: "project backup)",
+        method: "foo (/bar)",
+        source: 'const obj = { ["foo (/bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (/bar)"]();\n',
+      },
+    ];
+    // POSIX paths can have the exact ") (/" shape in the review. For
+    // portability, the two cases below use the native path separators.
+    for (const { folder, method, source } of cases) {
+      const crashFolder = path.join(tmpDir, folder);
+      fs.mkdirSync(crashFolder, { recursive: true });
+      const crashFile = path.join(crashFolder, "crash.cjs");
+      fs.writeFileSync(crashFile, source, "utf8");
+
+      const json = runCli(["run", crashFile, "--json"]);
+      assert.equal(json.status, 1);
+      const location = JSON.parse(json.stdout).locations[0];
+      assert.deepEqual(location, {
+        function: null,
+        file: "",
+        line: 3,
+        column: 15,
+        raw: `${method} (${crashFile}:3:15)`,
+      });
+
+      const pretty = runCli(["run", crashFile, "--context"]);
+      assert.equal(pretty.status, 1);
+      assert.match(pretty.stdout, /LOCATION \(ambiguous\):/);
+      assert.doesNotMatch(pretty.stdout, /CONTEXT:/);
+      assert.ok(pretty.stdout.includes(method));
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("run preserves unambiguous computed method frames and context", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-method-"));
+  try {
+    const crashFolder = path.join(tmpDir, "project backup)");
+    fs.mkdirSync(crashFolder);
+    const crashFile = path.join(crashFolder, "crash.cjs");
+    fs.writeFileSync(
+      crashFile,
+      'const obj = { ["foo (bar)"]() {\n  const user = undefined;\n  return user.name;\n} };\nobj["foo (bar)"]();\n',
+      "utf8"
+    );
+
+    const json = runCli(["run", crashFile, "--json"]);
+    assert.equal(json.status, 1);
+    assert.deepEqual(JSON.parse(json.stdout).locations[0], {
+      function: "foo (bar)",
+      file: crashFile,
+      line: 3,
+      column: 15,
+    });
+
+    const pretty = runCli(["run", crashFile, "--context"]);
+    assert.equal(pretty.status, 1);
+    assert.match(pretty.stdout, /LOCATION:/);
+    assert.match(pretty.stdout, /CONTEXT:/);
+    assert.match(pretty.stdout, /return user\.name;/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test("run preserves UTF-8 stack paths split across stderr chunks", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-utf8-"));
   try {
@@ -173,6 +282,60 @@ test("run reports success for a script that exits cleanly", () => {
     const pretty = runCli(["run", okFile]);
     assert.equal(pretty.status, 0);
     assert.match(pretty.stdout, /Process finished successfully/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("analyze skips ambiguous frames only when every candidate is internal", () => {
+  const tmpDir = fs.mkdtempSync(path.join(repoRoot, ".errlens-internal-"));
+  try {
+    const nextFile = path.join(tmpDir, "next.cjs");
+    fs.writeFileSync(nextFile, "const user = undefined;\nconsole.log(user.name);\n");
+    const internal = [
+      "foo (node:internal/label) (node:internal/example:3:15)",
+      "async foo (alias) (node:internal/label) (node:internal/example:3:15)",
+      "foo ( node:internal/label) ( node:internal/example:3:15)",
+    ];
+    for (const first of internal) {
+      const stack = `Cannot read properties of undefined\n    at ${first}\n    at next (${nextFile}:2:3)`;
+      const result = runCli(["--context", "analyze", stack]);
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /LOCATION: next/);
+      assert.doesNotMatch(result.stdout, /LOCATION \(ambiguous\)/);
+      assert.match(result.stdout, /CONTEXT:/);
+      assert.match(result.stdout, /console\.log\(user\.name\)/);
+
+      const json = runCli(["analyze", stack, "--json"]);
+      assert.deepEqual(JSON.parse(json.stdout).locations[0], {
+        function: null,
+        file: "",
+        line: 3,
+        column: 15,
+        raw: first,
+      });
+    }
+
+    for (const first of [
+      "foo (node:internal/label) (/app/example:3:15)",
+      "foo (/app/label) (node:internal/example:3:15)",
+      "foo (node:a) (node:b) (/app/example:3:15)",
+      "foo (node:a) (node:b) (file:///app/example:3:15)",
+      "foo (node:a) (node:b) (src/example:3:15)",
+    ]) {
+      const stack = `Cannot read properties of undefined\n    at ${first}\n    at next (${nextFile}:2:3)`;
+      const result = runCli(["--context", "analyze", stack]);
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /LOCATION \(ambiguous\):/);
+      assert.doesNotMatch(result.stdout, /CONTEXT:/);
+    }
+
+    const onlyInternal = runCli([
+      "analyze",
+      `Cannot read properties of undefined\n    at ${internal[0]}`,
+    ]);
+    assert.equal(onlyInternal.status, 1);
+    assert.match(onlyInternal.stdout, /LOCATION \(ambiguous\):/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
