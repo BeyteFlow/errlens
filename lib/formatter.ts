@@ -110,4 +110,21 @@ ${chalk[theme.infoLabel].bold("📍 LOCATION:")} ${chalk[theme.exampleCode](
   });
 }
 
-export { formatError };
+function printMatches(
+  matches: MatchedError[],
+  heading: string,
+  options: FormatOptions,
+  original?: unknown
+): void {
+  if (matches[0]?.score !== undefined) {
+    // The run command already streams the child's stderr.
+    if (original !== undefined) console.error(original);
+    const theme = resolveTheme(options.theme);
+    console.log(chalk[theme.infoLabel].bold("\n💡 ErrLens suggestions:"));
+  } else {
+    console.log(heading);
+  }
+  for (const match of matches) console.log(formatError(match, options));
+}
+
+export { formatError, printMatches };

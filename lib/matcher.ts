@@ -91,7 +91,7 @@ function translateEntry(entry: ErrorEntry, locale: Locale): ErrorEntry {
 
 function findFuzzyMatches(text: string, locale: Locale): MatchedError[] {
   // Search the diagnostic without the error class, parenthetical details or stack.
-  const message = /^\w*Error:\s*(.+)/im.exec(text)?.[1] ?? text;
+  const message = /^[ \t]*\w*Error:\s*(.+)/im.exec(text)?.[1] ?? text;
   const matchedText = message.split(" (", 1)[0].trim();
   const query = normalizeSpace(matchedText);
   // Avoid generic fragments and running a fuzzy search over an entire log.

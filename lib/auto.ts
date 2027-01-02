@@ -1,5 +1,5 @@
 import { findError } from "./matcher.ts";
-import { formatError } from "./formatter.ts";
+import { printMatches } from "./formatter.ts";
 import { parseStackTrace } from "./stack-parser.ts";
 import { resolveTheme } from "./themes.ts";
 import chalk from "chalk";
@@ -26,11 +26,11 @@ process.on("uncaughtException", (err) => {
   const locations = parseStackTrace(msg);
 
   if (count > 0) {
-    console.log(
-      chalk[theme.infoLabel](`\n💡 ErrLens detected ${count} issue(s):`)
-    );
-    matches.forEach((match) =>
-      console.log(formatError(match, { theme: themeName, verbose, locations }))
+    printMatches(
+      matches,
+      chalk[theme.infoLabel](`\n💡 ErrLens detected ${count} issue(s):`),
+      { theme: themeName, verbose, locations },
+      err
     );
   } else {
     console.error(chalk[theme.errorText].bold("\n--- Raw System Error ---"));

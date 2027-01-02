@@ -62,6 +62,32 @@ test("analyze --json ranks fuzzy matches for a misspelled message", () => {
   assert.ok(matches[0].score > 0 && matches[0].score < 1);
 });
 
+test("analyze preserves an indented diagnostic alongside fuzzy suggestions", () => {
+  const message = " \tTypeError: Cannot read propeties of undefined (reading 'customerId')\n    at f (/tmp/test.js:2:4)";
+  const json = runCli(["analyze", message, "--json"]);
+  assert.equal(json.status, 1);
+  assert.equal(json.stderr, "");
+  assert.equal(JSON.parse(json.stdout).matches[0].match, "Cannot read properties of undefined");
+
+  const pretty = runCli(["analyze", message, "--verbose"]);
+  assert.equal(pretty.status, 1);
+  assert.ok(pretty.stderr.includes(message));
+  assert.match(pretty.stdout, /suggestions/i);
+});
+
+test("run labels fuzzy suggestions without repeating the child's stderr", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "errlens-cli-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "crash.mjs");
+  const message = "TypeError: Cannot read propeties of undefined (reading 'customerId')";
+  fs.writeFileSync(file, `console.error(${JSON.stringify(message)}); process.exitCode = 1;`);
+
+  const result = runCli(["run", file]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /suggestions/i);
+  assert.equal((result.stderr + result.stdout).split(message).length - 1, 1);
+});
+
 test("analyze --json with an unknown language falls back to English", () => {
   const english = JSON.parse(
     runCli(["analyze", "is not a function", "--json"]).stdout

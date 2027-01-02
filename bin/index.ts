@@ -8,7 +8,7 @@ import chalk from "chalk";
 import ora from "ora";
 import { findError } from "../lib/matcher.ts";
 import type { MatchedError } from "../lib/matcher.ts";
-import { formatError } from "../lib/formatter.ts";
+import { printMatches } from "../lib/formatter.ts";
 import { parseStackTrace } from "../lib/stack-parser.ts";
 import { THEME_NAMES, isValidTheme, resolveTheme } from "../lib/themes.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -180,13 +180,10 @@ program
         console.log(chalk[theme.successText].bold("\n✨ Process finished successfully."));
       } else {
         if (count > 0) {
-          console.log(
-            chalk[theme.headerText].bold(`\n🚀 ErrLens Analysis (${count} Issue(s)):`)
-          );
-          matches.forEach((m) =>
-            console.log(
-              formatError(m, { theme: themeName, verbose, locations, context })
-            )
+          printMatches(
+            matches,
+            chalk[theme.headerText].bold(`\n🚀 ErrLens Analysis (${count} Issue(s)):`),
+            { theme: themeName, verbose, locations, context }
           );
         } else {
           console.log(
@@ -242,11 +239,11 @@ program
 
     if (count > 0) {
       const theme = resolveTheme(themeName);
-      console.log(
-        chalk[theme.headerText].bold(`\n🚀 ErrLens Analysis (${count} Issue(s)):`)
-      );
-      matches.forEach((m) =>
-        console.log(formatError(m, { theme: themeName, verbose, locations, context }))
+      printMatches(
+        matches,
+        chalk[theme.headerText].bold(`\n🚀 ErrLens Analysis (${count} Issue(s)):`),
+        { theme: themeName, verbose, locations, context },
+        errorString
       );
     } else {
       const theme = resolveTheme(themeName);

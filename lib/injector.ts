@@ -1,5 +1,5 @@
 import { findError } from "./matcher.ts";
-import { formatError } from "./formatter.ts";
+import { printMatches } from "./formatter.ts";
 import { parseStackTrace } from "./stack-parser.ts";
 import { resolveTheme } from "./themes.ts";
 import chalk from "chalk";
@@ -26,13 +26,11 @@ process.on("uncaughtException", (err) => {
   const locations = parseStackTrace(errStr);
 
   if (count > 0) {
-    console.log(
-      chalk[theme.infoLabel].bold(
-        `\n💡 ErrLens Runtime Analysis (${count} Issues Found):`
-      )
-    );
-    matches.forEach((match) =>
-      console.log(formatError(match, { theme: themeName, verbose, locations }))
+    printMatches(
+      matches,
+      chalk[theme.infoLabel].bold(`\n💡 ErrLens Runtime Analysis (${count} Issues Found):`),
+      { theme: themeName, verbose, locations },
+      err
     );
   } else {
     console.error(chalk[theme.errorText].bold("\n--- Raw System Error ---"));
@@ -48,13 +46,11 @@ process.on("unhandledRejection", (reason) => {
   const locations = parseStackTrace(reasonStr);
 
   if (count > 0) {
-    console.log(
-      chalk[theme.asyncLabel].bold(
-        `\n📡 ErrLens Async Error Detection:`
-      )
-    );
-    matches.forEach((match) =>
-      console.log(formatError(match, { theme: themeName, verbose, locations }))
+    printMatches(
+      matches,
+      chalk[theme.asyncLabel].bold(`\n📡 ErrLens Async Error Detection:`),
+      { theme: themeName, verbose, locations },
+      reason
     );
   } else {
     console.error(

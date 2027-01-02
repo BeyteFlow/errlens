@@ -163,7 +163,7 @@ errlens run test.js --json > ci-report.json
 
 In `--json` mode, ErrLens prints only JSON (no spinner, colors, or terminal boxes).
 
-When no exact phrase matches, ErrLens uses Fuse.js to suggest up to three close matches. Try `errlens analyze "cannot read propeties of undefined" --json`. Each suggestion includes a `score` from 0 to 1, with lower scores listed first. Exact matches keep their original format and omit `score`.
+When no exact phrase matches, ErrLens uses Fuse.js to suggest up to three close matches. In terminal mode, ErrLens keeps the original diagnostic on stderr and labels these results as suggestions. Try `errlens analyze "cannot read propeties of undefined" --json`. Each suggestion includes a `score` from 0 to 1, with lower scores listed first. Exact matches keep their original format and omit `score`.
 
 Example response from `run`:
 
