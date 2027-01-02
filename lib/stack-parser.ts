@@ -60,6 +60,7 @@ function parseStackLine(line: string): StackFrame | null {
 
 function parseFrame(text: string): StackFrame | null {
   let rest = String(text).trim();
+  const original = rest;
   let fnName: string | null = null;
 
   // Function frames wrap the location in parentheses: fn (loc). Real Node
@@ -161,9 +162,37 @@ function parseFrame(text: string): StackFrame | null {
   const locMatch = rest.match(/^(.+):(\d+):(\d+)$/);
   if (!locMatch) return null;
 
+  const file = locMatch[1];
+  if (
+    fnName &&
+    (fnName.includes(" (internal/") || fnName.includes(" (<")) &&
+    (file.startsWith("node:") || file.startsWith("internal/") || file.startsWith("<"))
+  ) {
+    // An internal-looking label may hide an application location after it.
+    let next = file.indexOf(" (");
+    while (next >= 0) {
+      let start = next + 2;
+      while (start < file.length && /\s/.test(file[start])) start++;
+      if (
+        !file.startsWith("node:", start) &&
+        !file.startsWith("internal/", start) &&
+        !file.startsWith("<", start)
+      ) {
+        return {
+          function: null,
+          file: "",
+          line: Number(locMatch[2]),
+          column: Number(locMatch[3]),
+          raw: original,
+        };
+      }
+      next = file.indexOf(" (", next + 2);
+    }
+  }
+
   return {
     function: fnName || null,
-    file: locMatch[1],
+    file,
     line: Number(locMatch[2]),
     column: Number(locMatch[3]),
   };
@@ -224,7 +253,27 @@ function isInternalLocation(location: StackFrame): boolean {
     if (end === raw.length) break;
     separator = raw.indexOf(" (", end);
   }
-  return candidates >= 2;
+  if (candidates < 2) return false;
+
+  // Parentheses in a path can make an unclosed label group appear balanced.
+  // Check nested separators as well rather than hiding a possible application frame.
+  let foundInternal = false;
+  let next = raw.indexOf(" (");
+  while (next > 0) {
+    let start = next + 2;
+    while (start < raw.length && /\s/.test(raw[start])) start++;
+    if (
+      raw.startsWith("node:", start) ||
+      raw.startsWith("internal/", start) ||
+      raw.startsWith("<", start)
+    ) {
+      foundInternal = true;
+    } else if (foundInternal) {
+      return false;
+    }
+    next = raw.indexOf(" (", next + 2);
+  }
+  return true;
 }
 
 function isInternalFrame(file: string): boolean {

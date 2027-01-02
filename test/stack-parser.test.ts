@@ -214,6 +214,45 @@ test("classifies ambiguous frames as internal when every candidate is internal",
   }
 });
 
+test("keeps nested application locations eligible inside apparently balanced groups", () => {
+  for (const label of ["node:a", "internal/label"]) {
+    for (const file of [
+      "/app/project backup)/crash.cjs",
+      "src/project backup)/crash.cjs",
+      "C:\\app\\project backup)\\crash.cjs",
+    ]) {
+      const raw = `foo (${label}) (<anonymous> (${file}:1:29)`;
+      const frames = parseStackTrace(`    at ${raw}`);
+      assert.equal(frames.length, 1);
+      assert.equal(isInternalLocation(frames[0]), false, raw);
+      assert.equal(
+        isInternalLocation({ function: null, file: "", line: 1, column: 29, raw }),
+        false,
+        raw
+      );
+      if (!file.startsWith("C:")) {
+        assert.deepEqual(frames, [
+          { function: null, file: "", line: 1, column: 29, raw },
+        ]);
+      }
+    }
+  }
+
+  for (const raw of [
+    "foo (node:a) (node:b:1:29)",
+    "foo (internal/label) (<anonymous>:1:29)",
+    "foo (<anonymous>) (internal/test.js:1:29)",
+    "foo (node:a) (node:b (node:c):1:29)",
+    "foo (label) (node:a) (node:b:1:29)",
+  ]) {
+    assert.equal(
+      isInternalLocation({ function: null, file: "", line: 1, column: 29, raw }),
+      true,
+      raw
+    );
+  }
+});
+
 test("returns [] for empty input and non-frames", () => {
   assert.deepEqual(parseStackTrace(""), []);
   assert.deepEqual(parseStackTrace("TypeError: nothing here"), []);
